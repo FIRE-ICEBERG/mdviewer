@@ -172,7 +172,8 @@ class MainActivity : FlutterActivity() {
             }
             if (total > MAX_BYTES) {
                 target.delete()
-                return tooLarge(name, total)
+                // Cut off at the limit: the real size is unknown.
+                return tooLarge(name, null)
             }
             return mapOf("path" to target.absolutePath, "name" to name)
         } catch (e: Exception) {
@@ -234,7 +235,7 @@ class MainActivity : FlutterActivity() {
         return File(dir, UUID.randomUUID().toString())
     }
 
-    private fun tooLarge(name: String, size: Long) = mapOf("name" to name, "tooLargeBytes" to size)
+    private fun tooLarge(name: String, size: Long?) = mapOf("name" to name, "tooLargeBytes" to size)
 
     private fun unreadable(name: String) = mapOf("name" to name, "unreadable" to true)
 

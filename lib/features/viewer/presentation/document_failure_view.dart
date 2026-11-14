@@ -18,7 +18,9 @@ class DocumentFailureView extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final message = switch (failure) {
-      FileTooLarge(:final sizeBytes, :final limitBytes) =>
+      FileTooLarge(sizeBytes: null, :final limitBytes) =>
+        l10n.errorFileTooLargeUnknownSize(_megabytes(limitBytes)),
+      FileTooLarge(:final int sizeBytes, :final limitBytes) =>
         l10n.errorFileTooLarge(_megabytes(sizeBytes), _megabytes(limitBytes)),
       FileUnreadable() => l10n.errorFileUnreadable,
       UnsupportedFileType() => l10n.errorUnsupportedType,

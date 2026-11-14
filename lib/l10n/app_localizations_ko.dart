@@ -24,6 +24,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String errorFileTooLargeUnknownSize(String limit) {
+    return '파일이 너무 커서 열 수 없습니다. 최대 ${limit}MB까지 열 수 있습니다.';
+  }
+
+  @override
   String get errorFileUnreadable => '파일을 읽을 수 없습니다.';
 
   @override

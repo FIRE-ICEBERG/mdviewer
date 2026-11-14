@@ -30,6 +30,18 @@ void main() {
     List<SearchMatch> search(String markdown, String query) =>
         findMatches(parseMarkdown(markdown).blocks, query);
 
+    test('matches across a soft wrap with an indented next line', () {
+      // Rendered as "alpha beta gamma".
+      expect(search('alpha beta\n   gamma\n', 'beta gamma'), hasLength(1));
+      expect(search('- alpha beta\n  gamma\n', 'beta gamma'), hasLength(1));
+    });
+
+    test('code blocks keep their line breaks and indentation', () {
+      final block = parseMarkdown('```\nalpha\n   beta\n```\n').blocks.single;
+
+      expect(block.node.textContent, 'alpha\n   beta\n');
+    });
+
     test('finds every occurrence in document order', () {
       final matches = search('cat and cat\n\ndog\n\ncat\n', 'cat');
 

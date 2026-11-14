@@ -12,13 +12,16 @@ part 'viewer_providers.g.dart';
 
 /// Loads and parses [source] off the main isolate.
 ///
-/// Auto-disposed: the parsed document is released when its viewer closes.
+/// Auto-disposed: the parsed document is released when its viewer closes, and
+/// a parse still running then is stopped.
 @riverpod
 Future<Result<ParsedDocument>> document(Ref ref, DocumentSource source) {
   if (!isSupportedDocumentName(source.name)) {
     return Future.value(const Err(UnsupportedFileType()));
   }
-  return loadDocument(source.path);
+  final cancel = Completer<void>();
+  ref.onDispose(cancel.complete);
+  return loadDocument(source.path, cancel: cancel.future);
 }
 
 typedef LinkOpener = Future<bool> Function(Uri uri);

@@ -42,6 +42,20 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
+  testWidgets('a file of unknown size is only said to be over the limit', (
+    tester,
+  ) async {
+    await pumpViewer(
+      tester,
+      () async => const Err(FileTooLarge(limitBytes: 10 * 1024 * 1024)),
+    );
+
+    expect(
+      find.text('This file is larger than the 10 MB limit.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('explains that a file is too large', (tester) async {
     await pumpViewer(
       tester,
@@ -101,10 +115,14 @@ void main() {
     test('loads a supported file', () async {
       final container = ProviderContainer.test();
 
-      final result = await container.read(
-        documentProvider((path: 'test/fixtures/basic.md', name: 'basic.md'))
-            .future,
-      );
+      // Listened to, as the viewer does: an unwatched load is cancelled.
+      final result = await container
+          .listen(
+            documentProvider((path: 'test/fixtures/basic.md', name: 'basic.md'))
+                .future,
+            (_, _) {},
+          )
+          .read();
 
       expect(result, isA<Ok<ParsedDocument>>());
     });

@@ -122,6 +122,12 @@ abstract class AppLocalizations {
   /// **'This file is too large to open ({size} MB). The limit is {limit} MB.'**
   String errorFileTooLarge(String size, String limit);
 
+  /// No description provided for @errorFileTooLargeUnknownSize.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is larger than the {limit} MB limit.'**
+  String errorFileTooLargeUnknownSize(String limit);
+
   /// No description provided for @errorFileUnreadable.
   ///
   /// In en, this message translates to:

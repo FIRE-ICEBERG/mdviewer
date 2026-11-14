@@ -311,9 +311,7 @@ void main() {
       expect(repository.stored, hasLength(2));
     });
 
-    testWidgets('opens on top of a document that is already open', (
-      tester,
-    ) async {
+    testWidgets('replaces a document that is already open', (tester) async {
       final incoming = StreamController<IncomingFile>();
       addTearDown(incoming.close);
       await pumpLibrary(
@@ -328,10 +326,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('shared.md'), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('file1.md'), findsOneWidget);
-      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsNothing);
+      expect(find.byType(LibraryScreen), findsOneWidget);
     });
   });
 

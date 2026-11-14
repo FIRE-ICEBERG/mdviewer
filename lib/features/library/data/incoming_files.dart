@@ -30,7 +30,8 @@ final class IncomingRejected extends IncomingFile {
 /// Decodes what the native side sends for an incoming file.
 ///
 /// - `{path, name}`: copied and ready.
-/// - `{name, tooLargeBytes}`: over the size limit, not copied.
+/// - `{name, tooLargeBytes}`: over the size limit, not copied. The size is
+///   null when the copy was cut off at the limit and the real size is unknown.
 /// - `{name, ...}`: could not be read.
 ///
 /// Anything else is ignored.
@@ -39,7 +40,7 @@ IncomingFile? parseIncomingFile(Object? payload) => switch (payload) {
     path: path,
     name: name,
   )),
-  {'name': final String name, 'tooLargeBytes': final int size} =>
+  {'name': final String name, 'tooLargeBytes': final int? size} =>
     IncomingRejected(
       name: name,
       failure: FileTooLarge(sizeBytes: size, limitBytes: maxDocumentBytes),

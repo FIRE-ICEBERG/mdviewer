@@ -22,9 +22,10 @@ sealed class AppFailure {
 }
 
 final class FileTooLarge extends AppFailure {
-  const new({required this.sizeBytes, required this.limitBytes});
+  const new({required this.limitBytes, this.sizeBytes});
 
-  final int sizeBytes;
+  /// Null when the platform could not tell how large the file is.
+  final int? sizeBytes;
   final int limitBytes;
 }
 
