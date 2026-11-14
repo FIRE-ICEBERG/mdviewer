@@ -16,7 +16,8 @@ class BlockListController {
 /// has already laid out. This list is anchored instead. The viewport's
 /// `center` is the target item, items after it grow downwards and items
 /// before it grow upwards, both lazily. Jumping moves the anchor and resets
-/// the scroll offset, which is exact and costs the same for any distance.
+/// the scroll offset, which is exact and costs the same for any distance,
+/// whether or not the reader has scrolled.
 class BlockList extends StatefulWidget {
   const new({
     required this.itemCount,
@@ -43,6 +44,11 @@ class _BlockListState extends State<BlockList> {
   );
   int _anchor = 0;
 
+  /// Bumped on every jump. Keying the slivers by it discards their children,
+  /// whose cached offsets belong to the old anchor; reused, they make layout
+  /// walk back through every item in between and land on the wrong one.
+  int _jumps = 0;
+
   @override
   void initState() {
     super.initState();
@@ -67,7 +73,10 @@ class _BlockListState extends State<BlockList> {
 
   void _jumpTo(int index) {
     if (widget.itemCount == 0) return;
-    setState(() => _anchor = index.clamp(0, widget.itemCount - 1));
+    setState(() {
+      _anchor = index.clamp(0, widget.itemCount - 1);
+      _jumps++;
+    });
     // The top padding sits above the first item, in negative scroll space.
     // ponytail: no animation, and a target near the end leaves blank space
     // below it. Animate or clamp to the real end if that bothers readers.
@@ -91,6 +100,7 @@ class _BlockListState extends State<BlockList> {
           SliverPadding(
             padding: padding.copyWith(bottom: 0),
             sliver: SliverList.builder(
+              key: ValueKey(('before', _jumps)),
               itemCount: anchor,
               itemBuilder: (context, index) =>
                   widget.itemBuilder(context, anchor - 1 - index),
@@ -100,6 +110,7 @@ class _BlockListState extends State<BlockList> {
             key: _centerKey,
             padding: padding.copyWith(top: 0),
             sliver: SliverList.builder(
+              key: ValueKey(('after', _jumps)),
               itemCount: widget.itemCount - anchor,
               itemBuilder: (context, index) =>
                   widget.itemBuilder(context, anchor + index),

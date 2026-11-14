@@ -122,4 +122,67 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  group('after the reader has scrolled', () {
+    Future<void> scrollDown(WidgetTester tester, int screens) async {
+      for (var i = 0; i < screens; i++) {
+        await tester.drag(find.byType(BlockList), const Offset(0, -500));
+        await tester.pump();
+      }
+    }
+
+    testWidgets('a jump backwards lands exactly on the target', (tester) async {
+      final controller = await pumpList(tester);
+      controller.jumpTo(600);
+      await tester.pump();
+      await scrollDown(tester, 6);
+
+      controller.jumpTo(300);
+      await tester.pump();
+
+      expect(top(tester, 300), 0);
+    });
+
+    testWidgets('a jump forwards lands exactly on the target', (tester) async {
+      final controller = await pumpList(tester);
+      await scrollDown(tester, 6);
+
+      controller.jumpTo(900);
+      await tester.pump();
+
+      expect(top(tester, 900), 0);
+    });
+
+    testWidgets('a jump builds only the items near the target', (tester) async {
+      var builds = 0;
+      final controller = BlockListController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BlockList(
+              controller: controller,
+              itemCount: itemCount,
+              itemBuilder: (context, index) {
+                builds++;
+                return SizedBox(
+                  height: 20.0 + (index % 7) * 13,
+                  child: Text('item $index'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      controller.jumpTo(1500);
+      await tester.pump();
+      await scrollDown(tester, 4);
+
+      builds = 0;
+      controller.jumpTo(100);
+      await tester.pump();
+
+      expect(top(tester, 100), 0);
+      expect(builds, lessThan(80));
+    });
+  });
 }
