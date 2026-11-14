@@ -24,7 +24,8 @@ class RecentsRepository {
   final Directory _directory;
 
   /// Where the stored copy of [file] is.
-  String pathOf(RecentFile file) => p.join(_directory.path, '${file.id}.md');
+  String pathOf(RecentFile file) =>
+      p.join(_directory.path, '${file.id}.${_storedExtension(file.name)}');
 
   /// Reads the index and brings it back in line with what is on disk:
   /// entries whose copy is gone are dropped, and copies without an entry are
@@ -55,12 +56,15 @@ class RecentsRepository {
   /// Files of an unsupported type or over the size limit are rejected before
   /// any bytes are copied.
   Future<Result<StoredFile>> store(DocumentSource source) {
-    if (!isSupportedDocumentName(source.name)) {
+    if (!isOpenableDocumentName(source.name)) {
       return Future.value(const Err(UnsupportedFileType()));
     }
     final sourcePath = source.path;
     final directory = _directory.path;
-    return Isolate.run(() => _store(sourcePath, directory, maxDocumentBytes));
+    final extension = _storedExtension(source.name);
+    return Isolate.run(
+      () => _store(sourcePath, directory, maxDocumentBytes, extension),
+    );
   }
 
   Future<void> save(List<RecentFile> files) =>
@@ -75,7 +79,16 @@ class RecentsRepository {
   }
 }
 
-Result<StoredFile> _store(String sourcePath, String directory, int maxBytes) {
+/// Suffix of the stored copy. The copy of any text-like document is kept as
+/// `.md`; a PDF keeps `.pdf` so the viewer choice survives a relaunch.
+String _storedExtension(String name) => isPdfDocumentName(name) ? 'pdf' : 'md';
+
+Result<StoredFile> _store(
+  String sourcePath,
+  String directory,
+  int maxBytes,
+  String extension,
+) {
   try {
     final source = File(sourcePath);
     final size = source.lengthSync();
@@ -88,7 +101,7 @@ Result<StoredFile> _store(String sourcePath, String directory, int maxBytes) {
       return Err(FileTooLarge(sizeBytes: bytes.length, limitBytes: maxBytes));
     }
     final id = contentId(bytes);
-    final copy = File(p.join(directory, '$id.md'));
+    final copy = File(p.join(directory, '$id.$extension'));
     if (!copy.existsSync()) {
       copy.parent.createSync(recursive: true);
       copy.writeAsBytesSync(bytes, flush: true);

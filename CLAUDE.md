@@ -2,7 +2,10 @@
 
 Flutter Markdown viewer for iOS and Android. Bundle ID `com.example.mdviewer`.
 Flutter 3.50 stable / Dart 3.14. Viewer only: no editing, sync, login, LaTeX,
-Mermaid, PDF export, ads or analytics.
+Mermaid, PDF export, ads or analytics. PDF *viewing* is in scope: pages render
+natively (PdfRenderer / PDFKit) as images over the channel
+`com.example.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
+WebView, and the native-channel rules below apply to it too.
 
 ## Language
 

@@ -262,7 +262,7 @@ final class RecentsProvider
   Recents create() => Recents();
 }
 
-String _$recentsHash() => r'305e71a7d3643f722619dec40fefba042dbbb183';
+String _$recentsHash() => r'25bed4a8a768be419bf8ce14af6d4656fa92b325';
 
 /// The recent files, most recently opened first.
 

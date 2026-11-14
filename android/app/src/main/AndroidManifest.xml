@@ -43,6 +43,7 @@
                 <data android:mimeType="text/markdown"/>
                 <data android:mimeType="text/x-markdown"/>
                 <data android:mimeType="text/plain"/>
+                <data android:mimeType="application/pdf"/>
             </intent-filter>
             <!-- Share sheet: a document shared as a file, or plain text. -->
             <intent-filter>
@@ -51,6 +52,7 @@
                 <data android:mimeType="text/markdown"/>
                 <data android:mimeType="text/x-markdown"/>
                 <data android:mimeType="text/plain"/>
+                <data android:mimeType="application/pdf"/>
             </intent-filter>
             <!-- The intents above carry documents, not app routes. Without
                  this the engine would push the content URI as a route. -->

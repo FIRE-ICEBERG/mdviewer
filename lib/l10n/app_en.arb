@@ -23,7 +23,20 @@
     }
   },
   "errorFileUnreadable": "This file could not be read.",
-  "errorUnsupportedType": "Only .md, .markdown and .txt files can be opened.",
+  "errorUnsupportedType": "Only .md, .markdown, .txt and .pdf files can be opened.",
+  "errorFileProtected": "This file is password-protected and cannot be opened.",
+  "pdfPageLabel": "Page {page} of {total}",
+  "@pdfPageLabel": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfGoToPage": "Go to page",
   "errorPickerFailed": "The file picker could not be opened.",
   "copyCode": "Copy code",
   "codeCopied": "Code copied",

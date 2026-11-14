@@ -32,7 +32,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get errorFileUnreadable => '파일을 읽을 수 없습니다.';
 
   @override
-  String get errorUnsupportedType => '.md, .markdown, .txt 파일만 열 수 있습니다.';
+  String get errorUnsupportedType => '.md, .markdown, .txt, .pdf 파일만 열 수 있습니다.';
+
+  @override
+  String get errorFileProtected => '암호로 보호된 파일이라 열 수 없습니다.';
+
+  @override
+  String pdfPageLabel(int page, int total) {
+    return '$total페이지 중 $page페이지';
+  }
+
+  @override
+  String get pdfGoToPage => '페이지로 이동';
 
   @override
   String get errorPickerFailed => '파일 선택기를 열 수 없습니다.';

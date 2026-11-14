@@ -10,15 +10,30 @@ import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
 /// Largest file the viewer opens.
 const int maxDocumentBytes = 10 * 1024 * 1024;
 
+/// Extensions the Markdown pipeline parses.
 const supportedDocumentExtensions = ['md', 'markdown', 'txt'];
 
+/// Everything the app can open: Markdown documents plus PDFs, which render
+/// natively as page images instead of going through the parser.
+const List<String> openableDocumentExtensions = [
+  ...supportedDocumentExtensions,
+  'pdf',
+];
+
 /// Whether [name] has one of the [supportedDocumentExtensions].
-bool isSupportedDocumentName(String name) {
+bool isSupportedDocumentName(String name) =>
+    _hasExtension(name, supportedDocumentExtensions);
+
+/// Whether [name] names a PDF.
+bool isPdfDocumentName(String name) => _hasExtension(name, const ['pdf']);
+
+/// Whether [name] has one of the [openableDocumentExtensions].
+bool isOpenableDocumentName(String name) =>
+    _hasExtension(name, openableDocumentExtensions);
+
+bool _hasExtension(String name, List<String> extensions) {
   final dot = name.lastIndexOf('.');
-  return dot > 0 &&
-      supportedDocumentExtensions.contains(
-        name.substring(dot + 1).toLowerCase(),
-      );
+  return dot > 0 && extensions.contains(name.substring(dot + 1).toLowerCase());
 }
 
 /// Reads and parses the Markdown file at [path] on a background isolate.

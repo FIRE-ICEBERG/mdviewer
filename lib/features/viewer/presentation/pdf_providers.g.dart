@@ -1,0 +1,212 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'pdf_providers.dart';
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
+/// Opens [source] on the native PDF renderer.
+///
+/// Auto-disposed: the native document is closed when its viewer closes.
+
+@ProviderFor(pdfDocument)
+final pdfDocumentProvider = PdfDocumentFamily._();
+
+/// Opens [source] on the native PDF renderer.
+///
+/// Auto-disposed: the native document is closed when its viewer closes.
+
+final class PdfDocumentProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Result<PdfDocument>>,
+          Result<PdfDocument>,
+          FutureOr<Result<PdfDocument>>
+        >
+    with
+        $FutureModifier<Result<PdfDocument>>,
+        $FutureProvider<Result<PdfDocument>> {
+  /// Opens [source] on the native PDF renderer.
+  ///
+  /// Auto-disposed: the native document is closed when its viewer closes.
+  PdfDocumentProvider._({
+    required PdfDocumentFamily super.from,
+    required DocumentSource super.argument,
+  }) : super(
+         retry: null,
+         name: r'pdfDocumentProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$pdfDocumentHash();
+
+  @override
+  String toString() {
+    return r'pdfDocumentProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<Result<PdfDocument>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Result<PdfDocument>> create(Ref ref) {
+    final argument = this.argument as DocumentSource;
+    return pdfDocument(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PdfDocumentProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$pdfDocumentHash() => r'c0684cbf8f36fc6b2feaf2debd72b88add56a513';
+
+/// Opens [source] on the native PDF renderer.
+///
+/// Auto-disposed: the native document is closed when its viewer closes.
+
+final class PdfDocumentFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<Result<PdfDocument>>,
+          DocumentSource
+        > {
+  PdfDocumentFamily._()
+    : super(
+        retry: null,
+        name: r'pdfDocumentProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Opens [source] on the native PDF renderer.
+  ///
+  /// Auto-disposed: the native document is closed when its viewer closes.
+
+  PdfDocumentProvider call(DocumentSource source) =>
+      PdfDocumentProvider._(argument: source, from: this);
+
+  @override
+  String toString() => r'pdfDocumentProvider';
+}
+
+/// PNG bytes of one rendered page.
+///
+/// Auto-disposed with no cache of its own: a page scrolled out of the lazy
+/// list releases its bytes, and Flutter's `ImageCache` keeps recently decoded
+/// frames for scroll-back.
+
+@ProviderFor(pdfPage)
+final pdfPageProvider = PdfPageFamily._();
+
+/// PNG bytes of one rendered page.
+///
+/// Auto-disposed with no cache of its own: a page scrolled out of the lazy
+/// list releases its bytes, and Flutter's `ImageCache` keeps recently decoded
+/// frames for scroll-back.
+
+final class PdfPageProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Uint8List>,
+          Uint8List,
+          FutureOr<Uint8List>
+        >
+    with $FutureModifier<Uint8List>, $FutureProvider<Uint8List> {
+  /// PNG bytes of one rendered page.
+  ///
+  /// Auto-disposed with no cache of its own: a page scrolled out of the lazy
+  /// list releases its bytes, and Flutter's `ImageCache` keeps recently decoded
+  /// frames for scroll-back.
+  PdfPageProvider._({
+    required PdfPageFamily super.from,
+    required PdfPageRequest super.argument,
+  }) : super(
+         retry: null,
+         name: r'pdfPageProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$pdfPageHash();
+
+  @override
+  String toString() {
+    return r'pdfPageProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<Uint8List> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Uint8List> create(Ref ref) {
+    final argument = this.argument as PdfPageRequest;
+    return pdfPage(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PdfPageProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$pdfPageHash() => r'06eb06eda80c5e29d9c2fe6a03b0168ad4acc057';
+
+/// PNG bytes of one rendered page.
+///
+/// Auto-disposed with no cache of its own: a page scrolled out of the lazy
+/// list releases its bytes, and Flutter's `ImageCache` keeps recently decoded
+/// frames for scroll-back.
+
+final class PdfPageFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<Uint8List>, PdfPageRequest> {
+  PdfPageFamily._()
+    : super(
+        retry: null,
+        name: r'pdfPageProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// PNG bytes of one rendered page.
+  ///
+  /// Auto-disposed with no cache of its own: a page scrolled out of the lazy
+  /// list releases its bytes, and Flutter's `ImageCache` keeps recently decoded
+  /// frames for scroll-back.
+
+  PdfPageProvider call(PdfPageRequest request) =>
+      PdfPageProvider._(argument: request, from: this);
+
+  @override
+  String toString() => r'pdfPageProvider';
+}

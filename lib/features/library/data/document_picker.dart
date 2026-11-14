@@ -19,7 +19,7 @@ class DocumentPicker {
     final filter = Platform.isIOS;
     final file = await FilePicker.pickFile(
       type: filter ? FileType.custom : FileType.any,
-      allowedExtensions: filter ? supportedDocumentExtensions : null,
+      allowedExtensions: filter ? openableDocumentExtensions : null,
     );
     final path = file?.path;
     if (file == null || path == null) return null;

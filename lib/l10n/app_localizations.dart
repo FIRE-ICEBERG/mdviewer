@@ -137,8 +137,26 @@ abstract class AppLocalizations {
   /// No description provided for @errorUnsupportedType.
   ///
   /// In en, this message translates to:
-  /// **'Only .md, .markdown and .txt files can be opened.'**
+  /// **'Only .md, .markdown, .txt and .pdf files can be opened.'**
   String get errorUnsupportedType;
+
+  /// No description provided for @errorFileProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is password-protected and cannot be opened.'**
+  String get errorFileProtected;
+
+  /// No description provided for @pdfPageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {total}'**
+  String pdfPageLabel(int page, int total);
+
+  /// No description provided for @pdfGoToPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to page'**
+  String get pdfGoToPage;
 
   /// No description provided for @errorPickerFailed.
   ///

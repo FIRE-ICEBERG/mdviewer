@@ -27,6 +27,13 @@ void main() {
       expect(manifest, isNot(contains('usesCleartextTraffic="true"')));
     });
 
+    test('accepts PDFs for "open with" and the share sheet', () {
+      expect(
+        RegExp('android:mimeType="application/pdf"').allMatches(manifest),
+        hasLength(2),
+      );
+    });
+
     test('only accepts content:// URIs for "open with"', () {
       final schemes = RegExp('android:scheme="([^"]+)"')
           .allMatches(manifest)
@@ -65,10 +72,11 @@ void main() {
   group('iOS Info.plist', () {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
 
-    test('registers Markdown and plain text documents', () {
+    test('registers Markdown, plain text and PDF documents', () {
       expect(plist, contains('CFBundleDocumentTypes'));
       expect(plist, contains('net.daringfireball.markdown'));
       expect(plist, contains('public.plain-text'));
+      expect(plist, contains('com.adobe.pdf'));
     });
 
     test('lets iOS copy documents into the Inbox instead of opening them '

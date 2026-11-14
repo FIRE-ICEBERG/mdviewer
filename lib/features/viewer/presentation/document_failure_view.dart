@@ -24,6 +24,7 @@ class DocumentFailureView extends StatelessWidget {
         l10n.errorFileTooLarge(_megabytes(sizeBytes), _megabytes(limitBytes)),
       FileUnreadable() => l10n.errorFileUnreadable,
       UnsupportedFileType() => l10n.errorUnsupportedType,
+      FileProtected() => l10n.errorFileProtected,
     };
     return Center(
       child: Padding(

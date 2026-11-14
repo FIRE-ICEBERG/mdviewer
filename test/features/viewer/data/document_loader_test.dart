@@ -147,4 +147,25 @@ void main() {
       );
     }
   });
+
+  group('isPdfDocumentName', () {
+    for (final name in ['a.pdf', 'A.PDF', 'scan.v2.pdf']) {
+      test('accepts $name', () => expect(isPdfDocumentName(name), isTrue));
+    }
+    for (final name in ['a.md', 'pdf', 'a.pdf.exe', '', '.pdf']) {
+      test('rejects "$name"', () => expect(isPdfDocumentName(name), isFalse));
+    }
+  });
+
+  group('isOpenableDocumentName', () {
+    for (final name in ['a.md', 'notes.markdown', 'read.me.txt', 'a.pdf']) {
+      test('accepts $name', () => expect(isOpenableDocumentName(name), isTrue));
+    }
+    for (final name in ['a.html', 'pdf', 'a.pdf.exe', '', '.pdf']) {
+      test(
+        'rejects "$name"',
+        () => expect(isOpenableDocumentName(name), isFalse),
+      );
+    }
+  });
 }

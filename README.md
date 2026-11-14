@@ -1,8 +1,8 @@
 # MD Viewer
 
 A Markdown viewer for iOS and Android, built with Flutter. It opens `.md`,
-`.markdown` and `.txt` files up to 10 MB and does nothing else: no editing,
-accounts, sync, ads or analytics.
+`.markdown`, `.txt` and `.pdf` files up to 10 MB and does nothing else: no
+editing, accounts, sync, ads or analytics.
 
 - GitHub Flavored Markdown: tables, task lists, strikethrough, autolinks
 - Syntax-highlighted code blocks with a copy button, selectable text
@@ -10,6 +10,8 @@ accounts, sync, ads or analytics.
 - Recent files (last 20), kept as private copies inside the app
 - Light, dark or system theme, adjustable text size
 - Opens files from the in-app picker, from "Open with" and from the share sheet
+- PDFs render as page images with the renderer the OS ships (no text search
+  or selection), with pinch zoom and go-to-page
 - English and Korean
 
 ## Requirements
@@ -137,5 +139,8 @@ xcrun simctl openurl booted "file://$DATA/Documents/Inbox/gfm.md"
   long code block or list can be below the visible area.
 - On Android the picker cannot filter by `.md`; it shows all files and the app
   checks the name afterwards.
+- PDF pages are bitmaps rendered at screen width: no text selection or
+  search, and zooming far in gets blurry. The 10 MB limit applies to PDFs
+  too, so large scans are rejected.
 - There is no iOS Share Extension, so iOS receives files but not selected
   text.
