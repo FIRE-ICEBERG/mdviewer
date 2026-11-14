@@ -52,6 +52,9 @@ class Recents extends _$Recents {
   ///
   /// On failure nothing is stored and the list is left as it was.
   Future<Result<RecentFile>> importFile(DocumentSource source) async {
+    // The first load deletes stored copies the index does not list; a copy
+    // written while it runs would be taken for one of them.
+    await future;
     switch (await _repository.store(source)) {
       case Err(:final failure):
         return Err(failure);
@@ -80,8 +83,10 @@ class Recents extends _$Recents {
   Future<void> _putFirst(RecentFile file) async {
     final update = touchRecent(await future, file);
     state = AsyncData(update.files);
-    await _repository.delete(update.evicted);
+    // Index first: if the app dies in between, an unlisted copy is cleaned up
+    // at the next launch, while a listed copy that is gone would be lost.
     await _repository.save(update.files);
+    await _repository.delete(update.evicted);
   }
 
   /// Removes [file] from the list and deletes its stored copy.
@@ -90,7 +95,7 @@ class Recents extends _$Recents {
     // by the next frame.
     final files = removeRecent(state.value ?? const [], file.id);
     state = AsyncData(files);
-    await _repository.delete([file]);
     await _repository.save(files);
+    await _repository.delete([file]);
   }
 }

@@ -107,6 +107,17 @@ void main() {
       expect(repository.saved, [recentFile(1)]);
     });
 
+    testWidgets('a row can be removed without swiping', (tester) async {
+      await pumpLibrary(tester, recents: [recentFile(3), recentFile(1)]);
+
+      await tester.tap(find.byTooltip('Remove from recent files').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('file3.md'), findsNothing);
+      expect(find.text('file1.md'), findsOneWidget);
+      expect(repository.deleted, [recentFile(3)]);
+    });
+
     testWidgets('rows are at least 48dp tall', (tester) async {
       await pumpLibrary(tester, recents: [recentFile(1)]);
 
@@ -339,6 +350,44 @@ void main() {
       expect(repository.saved, hasLength(20));
       expect(repository.saved.first.name, 'notes.md');
       expect(repository.deleted, [recentFile(1)]);
+    });
+
+    testWidgets('the index is saved before evicted copies are deleted', (
+      tester,
+    ) async {
+      final full = [for (var n = 20; n >= 1; n--) recentFile(n)];
+      await pumpLibrary(tester, recents: full);
+      repository.calls.clear();
+
+      await containerOf(tester)
+          .read(recentsProvider.notifier)
+          .importFile(picked);
+
+      // A crash between the two steps then leaves an orphan copy, which the
+      // next launch cleans up, instead of an index entry without a file.
+      expect(repository.calls, ['store', 'save', 'delete']);
+    });
+
+    testWidgets('an import waits for the list to finish loading', (
+      tester,
+    ) async {
+      await pumpLibrary(tester);
+      final gate = Completer<void>();
+      repository
+        ..loadGate = gate
+        ..calls.clear();
+      final container = containerOf(tester)..invalidate(recentsProvider);
+
+      final importing = container
+          .read(recentsProvider.notifier)
+          .importFile(picked);
+      await tester.pump();
+      expect(repository.calls, ['load']);
+
+      gate.complete();
+      await importing;
+      // Nothing was evicted, so the delete has nothing to do.
+      expect(repository.calls, ['load', 'store', 'save', 'delete']);
     });
 
     testWidgets('a failed import leaves the list unchanged', (tester) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/library/data/document_picker.dart';
 import 'package:mdviewer/features/library/data/recents_repository.dart';
@@ -19,25 +21,41 @@ class FakeRecentsRepository implements RecentsRepository {
   final List<DocumentSource> stored = [];
   final List<RecentFile> deleted = [];
 
+  /// Repository calls in the order they were made.
+  final List<String> calls = [];
+
+  /// When set, [load] waits for it, like a slow first read of the index.
+  Completer<void>? loadGate;
+
   @override
   String pathOf(RecentFile file) => '/recents/${file.id}.md';
 
   @override
-  Future<List<RecentFile>> load() async => saved;
+  Future<List<RecentFile>> load() async {
+    calls.add('load');
+    await loadGate?.future;
+    return saved;
+  }
 
   @override
   Future<Result<StoredFile>> store(DocumentSource source) async {
+    calls.add('store');
     stored.add(source);
     return storeResult ??
         Ok((id: contentId(source.path.codeUnits), sizeBytes: 123));
   }
 
   @override
-  Future<void> save(List<RecentFile> files) async => saved = files;
+  Future<void> save(List<RecentFile> files) async {
+    calls.add('save');
+    saved = files;
+  }
 
   @override
-  Future<void> delete(Iterable<RecentFile> files) async =>
-      deleted.addAll(files);
+  Future<void> delete(Iterable<RecentFile> files) async {
+    calls.add('delete');
+    deleted.addAll(files);
+  }
 }
 
 class FakeDocumentPicker implements DocumentPicker {

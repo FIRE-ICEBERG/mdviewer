@@ -167,4 +167,98 @@ void main() {
       expect(doc.headings, isEmpty);
     });
   });
+
+  group('oversized blocks are split so they render lazily', () {
+    test('a long list becomes several lists of at most the limit', () {
+      final markdown = [for (var i = 1; i <= 250; i++) '- item $i'].join('\n');
+
+      final doc = parseMarkdown(markdown);
+
+      expect(doc.blocks, hasLength(3));
+      final lists = doc.blocks.map((b) => b.node as md.Element).toList();
+      expect(lists.map((l) => l.tag).toSet(), {'ul'});
+      expect(lists.map((l) => l.children!.length), [100, 100, 50]);
+      expect(lists.last.children!.last.textContent, 'item 250');
+    });
+
+    test('an ordered list keeps counting across the pieces', () {
+      final markdown = [for (var i = 1; i <= 150; i++) '$i. step $i']
+          .join('\n');
+
+      final lists = parseMarkdown(markdown).blocks
+          .map((b) => b.node as md.Element)
+          .toList();
+
+      expect(lists.map((l) => l.tag).toSet(), {'ol'});
+      expect(lists[1].attributes['start'], '101');
+    });
+
+    test('a task list keeps its attributes', () {
+      final markdown = [for (var i = 1; i <= 150; i++) '- [ ] task $i']
+          .join('\n');
+
+      final lists = parseMarkdown(markdown).blocks
+          .map((b) => b.node as md.Element)
+          .toList();
+
+      expect(lists, hasLength(2));
+      expect(lists[1].attributes, lists[0].attributes);
+      expect(tagsOf(lists[1]), contains('input'));
+    });
+
+    test('a long table repeats its header in every piece', () {
+      final markdown = [
+        '| key | value |',
+        '|-----|------:|',
+        for (var i = 1; i <= 250; i++) '| k$i | v$i |',
+      ].join('\n');
+
+      final tables = parseMarkdown(markdown).blocks
+          .map((b) => b.node as md.Element)
+          .toList();
+
+      expect(tables, hasLength(3));
+      for (final table in tables) {
+        expect(tagsOf(table).take(3), ['table', 'thead', 'tr']);
+        expect(table.textContent, startsWith('keyvalue'));
+      }
+      expect(tables.last.textContent, endsWith('k250v250'));
+    });
+
+    test('a huge paragraph is split at line breaks', () {
+      final line = 'word ' * 19;
+      final markdown = [for (var i = 0; i < 400; i++) '$line$i'].join('\n');
+
+      final doc = parseMarkdown(markdown);
+
+      expect(doc.blocks.length, greaterThan(1));
+      for (final block in doc.blocks) {
+        expect((block.node as md.Element).tag, 'p');
+        expect(block.node.textContent.length, lessThan(maxParagraphChars * 2));
+      }
+      final joined = doc.blocks.map((b) => b.node.textContent).join('\n');
+      expect(
+        joined.replaceAll(RegExp(r'\s+'), ' '),
+        markdown.replaceAll(RegExp(r'\s+'), ' '),
+      );
+    });
+
+    test('blocks within the limits are left whole', () {
+      final markdown = [for (var i = 1; i <= 100; i++) '- item $i'].join('\n');
+
+      expect(parseMarkdown(markdown).blocks, hasLength(1));
+    });
+
+    test('headings after a split block point at the right block', () {
+      final markdown = [
+        for (var i = 1; i <= 250; i++) '- item $i',
+        '',
+        '# After',
+      ].join('\n');
+
+      final doc = parseMarkdown(markdown);
+
+      expect(doc.headings.single.blockIndex, 3);
+    });
+  });
 }

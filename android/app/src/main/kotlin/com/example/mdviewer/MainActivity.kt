@@ -28,19 +28,24 @@ class MainActivity : FlutterActivity() {
 
     /** Documents that arrived while Dart was not listening yet. */
     private val pending = ArrayDeque<Map<String, Any?>>()
-    private var launchIntentConsumed = false
+    /**
+     * The intent the activity was launched with, captured before a later
+     * hand-over can replace [getIntent]. Handed to Dart once.
+     */
+    private var launchIntent: Intent? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        launchIntent = intent
         // Copies from earlier runs were imported into app storage long ago.
         io.execute { incomingDir().deleteRecursively() }
 
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "getInitialFile") {
-                val launchIntent = if (launchIntentConsumed) null else intent
-                launchIntentConsumed = true
-                receive(launchIntent) { result.success(it) }
+                val launch = launchIntent
+                launchIntent = null
+                receive(launch) { result.success(it) }
             } else {
                 result.notImplemented()
             }
@@ -78,7 +83,10 @@ class MainActivity : FlutterActivity() {
      * the intent carries no document.
      */
     private fun receive(intent: Intent?, deliver: (Map<String, Any?>?) -> Unit) {
-        val copy = intent?.let(::documentRequest)
+        // Another app controls the extras. Reading them can throw (for
+        // example BadParcelableException for a class this app does not know);
+        // that must not crash the viewer.
+        val copy = intent?.let { runCatching { documentRequest(it) }.getOrNull() }
         if (copy == null) {
             deliver(null)
             return
@@ -97,10 +105,15 @@ class MainActivity : FlutterActivity() {
             Intent.ACTION_VIEW -> intent.data?.let { uri -> { copyDocument(uri, intent.type) } }
             Intent.ACTION_SEND -> {
                 val stream = sharedStream(intent)
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                // Often a styled CharSequence, for which getStringExtra
+                // returns null.
+                val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
                 when {
                     stream != null -> { -> copyDocument(stream, intent.type) }
-                    text != null -> { -> saveSharedText(text, intent.getStringExtra(Intent.EXTRA_SUBJECT)) }
+                    text != null -> {
+                        val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
+                        ({ saveSharedText(text, subject) })
+                    }
                     else -> null
                 }
             }
@@ -136,7 +149,9 @@ class MainActivity : FlutterActivity() {
                     if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) size = cursor.getLong(sizeColumn)
                 }
             }
-            name = displayName(name, contentResolver.getType(uri) ?: intentType)
+            // The intent's type is the one that matched this app's filter; a
+            // provider often reports something generic such as octet-stream.
+            name = displayName(name, intentType ?: contentResolver.getType(uri))
             size?.let { if (it > MAX_BYTES) return tooLarge(name, it) }
 
             val input = contentResolver.openInputStream(uri) ?: return unreadable(name)
@@ -197,8 +212,10 @@ class MainActivity : FlutterActivity() {
      */
     private fun displayName(raw: String, mimeType: String?): String {
         val clean = sanitize(raw)
-        if (clean.contains('.')) return clean
-        // Some providers name a document without its extension.
+        if (SUPPORTED_EXTENSIONS.any { clean.endsWith(".$it", ignoreCase = true) }) return clean
+        // The intent filter only lets Markdown and plain text through, so a
+        // name like "notes", "server.log" or "release v1.2" is still such a
+        // document; give it the extension that matches its type.
         return when (mimeType) {
             "text/markdown", "text/x-markdown" -> "$clean.md"
             "text/plain" -> "$clean.txt"

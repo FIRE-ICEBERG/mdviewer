@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
+import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/code_block_view.dart';
 import 'package:mdviewer/features/viewer/presentation/markdown_style.dart';
 import 'package:mdviewer/features/viewer/presentation/toc_drawer.dart';
@@ -271,6 +272,27 @@ void main() {
       await search(tester, 'needle');
 
       expect(marked(tester).$2, ['needle']);
+    });
+
+    testWidgets('next brings a single match back after scrolling away', (
+      tester,
+    ) async {
+      final markdown = [
+        for (var i = 1; i <= 300; i++)
+          if (i == 250) 'The needle is here.\n' else 'Paragraph $i.\n',
+      ].join('\n');
+      await pumpViewer(tester, markdown);
+      await search(tester, 'needle');
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(find.byType(BlockList), const Offset(0, 500));
+        await tester.pump();
+      }
+      expectMarked(tester);
+
+      await tester.tap(find.byTooltip('Next match'));
+      await tester.pump();
+
+      expectMarked(tester, current: ['needle']);
     });
 
     testWidgets('closing removes highlights and restores the title', (

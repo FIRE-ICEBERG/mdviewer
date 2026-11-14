@@ -163,6 +163,13 @@ class _RecentTile extends StatelessWidget {
         leading: const Icon(Icons.description_outlined),
         title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text('$date · ${formatFileSize(file.sizeBytes)}'),
+        // Swiping is invisible to screen readers and hard to discover; the
+        // button does the same.
+        trailing: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: AppLocalizations.of(context).removeRecent,
+          onPressed: onRemove,
+        ),
         onTap: onOpen,
       ),
     );

@@ -35,6 +35,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     super.dispose();
   }
 
+  /// Steps through the matches and shows the current one, even when it is
+  /// the same match as before because there is only one.
+  void _step({required bool forward}) {
+    forward ? _search.next() : _search.previous();
+    final current = ref.read(documentSearchProvider(widget.source)).current;
+    if (current != null) _listController.jumpTo(current.blockIndex);
+  }
+
   void _closeSearch() {
     _search.clear();
     _searchField.clear();
@@ -83,19 +91,19 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                     border: InputBorder.none,
                   ),
                   onChanged: _search.setQuery,
-                  onSubmitted: (_) => _search.next(),
+                  onSubmitted: (_) => _step(forward: true),
                 ),
                 actions: [
                   _SearchPosition(source: source),
                   IconButton(
                     icon: const Icon(Icons.keyboard_arrow_up),
                     tooltip: l10n.searchPrevious,
-                    onPressed: _search.previous,
+                    onPressed: () => _step(forward: false),
                   ),
                   IconButton(
                     icon: const Icon(Icons.keyboard_arrow_down),
                     tooltip: l10n.searchNext,
-                    onPressed: _search.next,
+                    onPressed: () => _step(forward: true),
                   ),
                 ],
               )

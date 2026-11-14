@@ -104,7 +104,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
   /// Copies the document into the app's temporary directory, unless it is
   /// over the size limit, and describes the outcome for Dart.
   private func importFile(at url: URL) -> [String: Any] {
-    let name = url.lastPathComponent
+    let name = Self.displayName(url.lastPathComponent)
     let unreadable: [String: Any] = ["name": name, "unreadable": true]
     // Required for documents opened in place; harmless for the Inbox copy.
     let scoped = url.startAccessingSecurityScopedResource()
@@ -182,6 +182,15 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
       Self.canonicalPath(url.deletingLastPathComponent().path) == inbox
     else { return }
     try? FileManager.default.removeItem(at: url)
+  }
+
+  /// iOS only hands over types the app declared: Markdown and plain text.
+  /// A plain text file named "main.c" or "notes" is still one, so it gets an
+  /// extension the viewer accepts. Never used as a path.
+  private static func displayName(_ raw: String) -> String {
+    let name = raw.isEmpty ? "document" : raw
+    let ext = (name as NSString).pathExtension.lowercased()
+    return ["md", "markdown", "txt"].contains(ext) ? name : name + ".txt"
   }
 
   private static var inboxURL: URL? {
