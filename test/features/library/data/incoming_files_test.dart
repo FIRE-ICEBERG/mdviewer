@@ -53,6 +53,19 @@ void main() {
       );
     });
 
+    test('a file over the limit with an unknown size has no size', () {
+      final file = parseIncomingFile({'name': 'big.md', 'tooLargeBytes': null});
+
+      expect(
+        file,
+        isA<IncomingRejected>().having(
+          (f) => f.failure,
+          'failure',
+          isA<FileTooLarge>().having((f) => f.sizeBytes, 'sizeBytes', isNull),
+        ),
+      );
+    });
+
     test('a file the platform could not read is rejected as unreadable', () {
       final file = parseIncomingFile({'name': 'locked.md', 'unreadable': true});
 

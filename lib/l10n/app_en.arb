@@ -14,6 +14,14 @@
       }
     }
   },
+  "errorFileTooLargeUnknownSize": "This file is larger than the {limit} MB limit.",
+  "@errorFileTooLargeUnknownSize": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
   "errorFileUnreadable": "This file could not be read.",
   "errorUnsupportedType": "Only .md, .markdown and .txt files can be opened.",
   "errorPickerFailed": "The file picker could not be opened.",

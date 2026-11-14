@@ -146,7 +146,8 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
         // actually copied.
         if total > Self.maxBytes {
           try? FileManager.default.removeItem(at: directory)
-          return ["name": name, "tooLargeBytes": total]
+          // Cut off at the limit: the real size is unknown.
+          return ["name": name, "tooLargeBytes": NSNull()]
         }
         try output.write(contentsOf: chunk)
       }

@@ -98,6 +98,20 @@ void main() {
     });
   });
 
+  test('a cancelled load stops instead of waiting for the parse', () async {
+    // Deeply nested lists take the parser many seconds.
+    final hostile = tempFile('hostile.md', [
+      for (var i = 0; i < 1500; i++) ...'${'  ' * i}- x\n'.codeUnits,
+    ]);
+    final stopwatch = Stopwatch()..start();
+
+    await expectLater(
+      loadDocument(hostile.path, cancel: Future<void>.value()),
+      throwsStateError,
+    );
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
   test('a missing file is reported as unreadable', () async {
     final result = await loadDocument('${tmp.path}/nope.md');
 

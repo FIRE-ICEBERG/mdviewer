@@ -4,6 +4,9 @@ import 'package:mdviewer/features/viewer/domain/search.dart';
 
 final _htmlComment = RegExp(r'^\s*<!--[\s\S]*-->\s*$');
 
+/// How the renderer joins wrapped lines outside code blocks.
+final _softBreak = RegExp(r' ?\n *');
+
 /// Deepest element nesting a block may have and still render as rich text.
 ///
 /// Every level of nesting becomes nested widgets. A hostile file with
@@ -36,6 +39,8 @@ ParsedDocument parseMarkdown(String source) {
     final blockNode = _blockNode(node);
     if (blockNode == null) continue;
     for (final piece in _split(blockNode)) {
+      // After splitting: a long paragraph is split at its line breaks.
+      if (piece is md.Element) _collapseSoftBreaks(piece);
       _collectHeadings(piece, blocks.length, headings);
       blocks.add(DocBlock(node: piece, searchText: searchTextOf(piece)));
     }
@@ -58,6 +63,23 @@ md.Node? _blockNode(md.Node node) {
   final html = node.text.trim();
   if (html.isEmpty || _htmlComment.hasMatch(html)) return null;
   return _codeBlock(html, language: 'html');
+}
+
+/// Joins wrapped lines in place the way the renderer shows them, so that the
+/// search text is the text the reader sees. Code blocks keep their lines.
+///
+/// Recursion is bounded: blocks deeper than [maxBlockDepth] are already code.
+void _collapseSoftBreaks(md.Element element) {
+  final children = element.children;
+  if (element.tag == 'pre' || children == null) return;
+  for (var i = 0; i < children.length; i++) {
+    switch (children[i]) {
+      case md.Text(:final text):
+        children[i] = md.Text(text.replaceAll(_softBreak, ' '));
+      case final md.Element child:
+        _collapseSoftBreaks(child);
+    }
+  }
 }
 
 /// Splits an oversized list, table or paragraph into several blocks.

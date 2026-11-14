@@ -24,6 +24,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String errorFileTooLargeUnknownSize(String limit) {
+    return 'This file is larger than the $limit MB limit.';
+  }
+
+  @override
   String get errorFileUnreadable => 'This file could not be read.';
 
   @override

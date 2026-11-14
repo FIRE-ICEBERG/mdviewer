@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -24,10 +25,39 @@ bool isSupportedDocumentName(String name) {
 ///
 /// Files larger than [maxBytes] are rejected before being read. Bytes that
 /// are not valid UTF-8 become U+FFFD instead of failing.
+///
+/// When [cancel] completes first, the isolate is killed, so a hostile file
+/// does not keep parsing after its viewer is gone, and the returned future
+/// fails with a [StateError].
 Future<Result<ParsedDocument>> loadDocument(
   String path, {
   int maxBytes = maxDocumentBytes,
-}) => Isolate.run(() => _load(path, maxBytes));
+  Future<void>? cancel,
+}) async {
+  final port = ReceivePort();
+  final isolate = await Isolate.spawn(
+    _loadAndExit,
+    (port.sendPort, path, maxBytes),
+    onError: port.sendPort,
+    onExit: port.sendPort,
+  );
+  unawaited(
+    cancel?.then((_) {
+      isolate.kill(priority: Isolate.immediate);
+      port.close();
+    }),
+  );
+  final message = await port.first;
+  if (message is Result<ParsedDocument>) return message;
+  // onError sends [error, stack trace] as strings; onExit sends null.
+  final [error, stack] = message is List ? message : ['exited early', ''];
+  throw RemoteError('$error', '$stack');
+}
+
+void _loadAndExit((SendPort, String, int) request) {
+  final (reply, path, maxBytes) = request;
+  Isolate.exit(reply, _load(path, maxBytes));
+}
 
 Result<ParsedDocument> _load(String path, int maxBytes) {
   try {

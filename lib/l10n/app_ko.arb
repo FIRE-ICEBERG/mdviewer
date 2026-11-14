@@ -4,6 +4,7 @@
   "libraryEmpty": "최근 파일이 없습니다",
   "openFile": "파일 열기",
   "errorFileTooLarge": "파일이 너무 커서 열 수 없습니다({size}MB). 최대 {limit}MB까지 열 수 있습니다.",
+  "errorFileTooLargeUnknownSize": "파일이 너무 커서 열 수 없습니다. 최대 {limit}MB까지 열 수 있습니다.",
   "errorFileUnreadable": "파일을 읽을 수 없습니다.",
   "errorUnsupportedType": ".md, .markdown, .txt 파일만 열 수 있습니다.",
   "errorPickerFailed": "파일 선택기를 열 수 없습니다.",

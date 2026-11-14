@@ -58,7 +58,9 @@ class LibraryScreen extends ConsumerWidget {
   }
 
   void _openIncoming(BuildContext context, WidgetRef ref, IncomingFile file) {
-    final navigator = Navigator.of(context);
+    // A hand-over replaces whatever is open: back returns to the library, and
+    // viewers left underneath do not keep their documents in memory.
+    final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     switch (file) {
       case IncomingDocument(:final source):
         unawaited(importAndOpen(ref, navigator, source));
