@@ -168,7 +168,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun isOwnProvider(uri: Uri): Boolean {
-        val authority = uri.authority ?: return true
+        // "user@authority" names the same provider for a given user, and
+        // ContentResolver strips the user part before looking it up. Compare
+        // the way it resolves, or "0@<own authority>" would slip through.
+        val authority = uri.authority?.substringAfterLast('@')
+        if (authority.isNullOrEmpty() || authority.contains(';')) return true
         return packageManager.resolveContentProvider(authority, 0)?.packageName == packageName
     }
 
