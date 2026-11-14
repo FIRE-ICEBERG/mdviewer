@@ -1,5 +1,25 @@
 {
   "@@locale": "en",
   "appTitle": "MD Viewer",
-  "libraryEmpty": "No recent files"
+  "libraryEmpty": "No recent files",
+  "openFile": "Open file",
+  "errorFileTooLarge": "This file is too large to open ({size} MB). The limit is {limit} MB.",
+  "@errorFileTooLarge": {
+    "placeholders": {
+      "size": {"type": "String"},
+      "limit": {"type": "String"}
+    }
+  },
+  "errorFileUnreadable": "This file could not be read.",
+  "errorUnsupportedType": "Only .md, .markdown and .txt files can be opened.",
+  "errorPickerFailed": "The file picker could not be opened.",
+  "copyCode": "Copy code",
+  "codeCopied": "Code copied",
+  "linkBlocked": "This link type is blocked for safety.",
+  "linkOpenFailed": "The link could not be opened.",
+  "imageRemoteDisabled": "Remote image not loaded",
+  "imageBlocked": "Image blocked",
+  "imageUnavailable": "Image unavailable",
+  "taskDone": "Completed",
+  "taskOpen": "Not completed"
 }

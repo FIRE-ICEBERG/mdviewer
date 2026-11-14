@@ -14,4 +14,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryEmpty => 'No recent files';
+
+  @override
+  String get openFile => 'Open file';
+
+  @override
+  String errorFileTooLarge(String size, String limit) {
+    return 'This file is too large to open ($size MB). The limit is $limit MB.';
+  }
+
+  @override
+  String get errorFileUnreadable => 'This file could not be read.';
+
+  @override
+  String get errorUnsupportedType =>
+      'Only .md, .markdown and .txt files can be opened.';
+
+  @override
+  String get errorPickerFailed => 'The file picker could not be opened.';
+
+  @override
+  String get copyCode => 'Copy code';
+
+  @override
+  String get codeCopied => 'Code copied';
+
+  @override
+  String get linkBlocked => 'This link type is blocked for safety.';
+
+  @override
+  String get linkOpenFailed => 'The link could not be opened.';
+
+  @override
+  String get imageRemoteDisabled => 'Remote image not loaded';
+
+  @override
+  String get imageBlocked => 'Image blocked';
+
+  @override
+  String get imageUnavailable => 'Image unavailable';
+
+  @override
+  String get taskDone => 'Completed';
+
+  @override
+  String get taskOpen => 'Not completed';
 }

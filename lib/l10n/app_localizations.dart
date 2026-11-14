@@ -109,6 +109,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No recent files'**
   String get libraryEmpty;
+
+  /// No description provided for @openFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open file'**
+  String get openFile;
+
+  /// No description provided for @errorFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too large to open ({size} MB). The limit is {limit} MB.'**
+  String errorFileTooLarge(String size, String limit);
+
+  /// No description provided for @errorFileUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file could not be read.'**
+  String get errorFileUnreadable;
+
+  /// No description provided for @errorUnsupportedType.
+  ///
+  /// In en, this message translates to:
+  /// **'Only .md, .markdown and .txt files can be opened.'**
+  String get errorUnsupportedType;
+
+  /// No description provided for @errorPickerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The file picker could not be opened.'**
+  String get errorPickerFailed;
+
+  /// No description provided for @copyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get copyCode;
+
+  /// No description provided for @codeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied'**
+  String get codeCopied;
+
+  /// No description provided for @linkBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This link type is blocked for safety.'**
+  String get linkBlocked;
+
+  /// No description provided for @linkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be opened.'**
+  String get linkOpenFailed;
+
+  /// No description provided for @imageRemoteDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote image not loaded'**
+  String get imageRemoteDisabled;
+
+  /// No description provided for @imageBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Image blocked'**
+  String get imageBlocked;
+
+  /// No description provided for @imageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Image unavailable'**
+  String get imageUnavailable;
+
+  /// No description provided for @taskDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get taskDone;
+
+  /// No description provided for @taskOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not completed'**
+  String get taskOpen;
 }
 
 class _AppLocalizationsDelegate

@@ -1,5 +1,19 @@
 {
   "@@locale": "ko",
   "appTitle": "MD Viewer",
-  "libraryEmpty": "최근 파일이 없습니다"
+  "libraryEmpty": "최근 파일이 없습니다",
+  "openFile": "파일 열기",
+  "errorFileTooLarge": "파일이 너무 커서 열 수 없습니다({size}MB). 최대 {limit}MB까지 열 수 있습니다.",
+  "errorFileUnreadable": "파일을 읽을 수 없습니다.",
+  "errorUnsupportedType": ".md, .markdown, .txt 파일만 열 수 있습니다.",
+  "errorPickerFailed": "파일 선택기를 열 수 없습니다.",
+  "copyCode": "코드 복사",
+  "codeCopied": "코드를 복사했습니다",
+  "linkBlocked": "안전을 위해 이 링크는 열지 않습니다.",
+  "linkOpenFailed": "링크를 열 수 없습니다.",
+  "imageRemoteDisabled": "원격 이미지를 불러오지 않음",
+  "imageBlocked": "차단된 이미지",
+  "imageUnavailable": "이미지를 표시할 수 없음",
+  "taskDone": "완료",
+  "taskOpen": "미완료"
 }
