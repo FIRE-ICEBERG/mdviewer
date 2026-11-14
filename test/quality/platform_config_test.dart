@@ -1,0 +1,140 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Guards the security and scope decisions that live outside Dart code, so a
+/// later change to a manifest or a dependency cannot quietly undo them.
+void main() {
+  group('Android manifest', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+
+    test('requests the INTERNET permission and nothing else', () {
+      final permissions = RegExp('<uses-permission[^>]*android:name="([^"]+)"')
+          .allMatches(manifest)
+          .map((m) => m.group(1))
+          .toList();
+
+      expect(permissions, ['android.permission.INTERNET']);
+    });
+
+    test('never asks for broad storage access', () {
+      expect(manifest, isNot(contains('EXTERNAL_STORAGE')));
+      expect(manifest, isNot(contains('requestLegacyExternalStorage')));
+    });
+
+    test('does not allow cleartext traffic', () {
+      expect(manifest, isNot(contains('usesCleartextTraffic="true"')));
+    });
+
+    test('only accepts content:// URIs for "open with"', () {
+      final schemes = RegExp('android:scheme="([^"]+)"')
+          .allMatches(manifest)
+          .map((m) => m.group(1))
+          .toSet();
+
+      expect(schemes, {'content'});
+    });
+
+    test('strips the in-app WebView activity that url_launcher ships', () {
+      expect(
+        manifest,
+        matches(
+          RegExp(
+            r'urllauncher\.WebViewActivity"\s+tools:node="remove"',
+            multiLine: true,
+          ),
+        ),
+      );
+    });
+
+    test('keeps a single activity instance and no deep-link routing', () {
+      expect(manifest, contains('android:launchMode="singleTask"'));
+      expect(
+        manifest,
+        matches(
+          RegExp(
+            r'flutter_deeplinking_enabled"\s+android:value="false"',
+            multiLine: true,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('iOS Info.plist', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+
+    test('registers Markdown and plain text documents', () {
+      expect(plist, contains('CFBundleDocumentTypes'));
+      expect(plist, contains('net.daringfireball.markdown'));
+      expect(plist, contains('public.plain-text'));
+    });
+
+    test('lets iOS copy documents into the Inbox instead of opening them '
+        'in place', () {
+      expect(
+        plist,
+        matches(
+          RegExp(r'<key>LSSupportsOpeningDocumentsInPlace</key>\s*<false/>'),
+        ),
+      );
+    });
+
+    test('keeps App Transport Security at its secure defaults', () {
+      expect(plist, isNot(contains('NSAppTransportSecurity')));
+    });
+
+    test('asks for no privacy-sensitive permission', () {
+      expect(RegExp('NS[A-Za-z]+UsageDescription').hasMatch(plist), isFalse);
+    });
+  });
+
+  group('dependencies', () {
+    final lock = File('pubspec.lock').readAsStringSync();
+
+    test('include no WebView package', () {
+      expect(RegExp('^  webview', multiLine: true).hasMatch(lock), isFalse);
+    });
+
+    test('include no advertising or analytics SDK', () {
+      final banned = RegExp(
+        '^  (firebase|google_mobile_ads|sentry|amplitude|mixpanel|appsflyer|'
+        'facebook|crashlytics)',
+        multiLine: true,
+      );
+
+      expect(banned.hasMatch(lock), isFalse);
+    });
+  });
+
+  group('source', () {
+    final sources = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where(
+          (file) =>
+              file.path.endsWith('.dart') &&
+              !file.path.endsWith('.g.dart') &&
+              !file.path.contains('lib/l10n/app_localizations'),
+        )
+        .toList();
+
+    List<String> filesMatching(RegExp pattern) => [
+      for (final file in sources)
+        if (pattern.hasMatch(file.readAsStringSync())) file.path,
+    ];
+
+    test('never imports the deprecated SDK-bundled Material library', () {
+      expect(filesMatching(RegExp('package:flutter/material.dart')), isEmpty);
+    });
+
+    test('never uses dynamic', () {
+      expect(filesMatching(RegExp(r'\bdynamic\b')), isEmpty);
+    });
+
+    test('never references a WebView', () {
+      expect(filesMatching(RegExp('WebView', caseSensitive: false)), isEmpty);
+    });
+  });
+}

@@ -121,4 +121,50 @@ void main() {
       expect(doc.blocks.single.node.textContent, 'visible');
     });
   });
+
+  group('pathological nesting', () {
+    test('a block nested deeper than the limit becomes literal text', () {
+      final doc = parseMarkdown('${'> ' * 3000}deep text\n\nafter\n');
+
+      expect(doc.blocks, hasLength(2));
+      final node = doc.blocks.first.node as md.Element;
+      expect(node.tag, 'pre');
+      expect(tagsOf(node), ['pre', 'code']);
+      expect(node.textContent, contains('deep text'));
+      expect(doc.blocks.first.searchText, contains('deep text'));
+      expect(tagsOf(doc.blocks[1].node).first, 'p');
+    });
+
+    test('deeply nested lists are flattened too', () {
+      final markdown = [
+        for (var level = 0; level < 300; level++)
+          '${'  ' * level}- item $level',
+      ].join('\n');
+
+      final node = parseMarkdown(markdown).blocks.single.node as md.Element;
+
+      expect(node.tag, 'pre');
+      expect(node.textContent, contains('item 0'));
+      expect(node.textContent, contains('item 299'));
+    });
+
+    test('nesting within the limit is left alone', () {
+      final quotes = parseMarkdown('${'> ' * 20}text\n').blocks.single.node;
+      final list = parseMarkdown(
+        [
+          for (var level = 0; level < 10; level++)
+            '${'  ' * level}- item $level',
+        ].join('\n'),
+      ).blocks.single.node;
+
+      expect(tagsOf(quotes).first, 'blockquote');
+      expect(tagsOf(list).first, 'ul');
+    });
+
+    test('headings inside a flattened block are not indexed', () {
+      final doc = parseMarkdown('${'> ' * 100}# buried\n');
+
+      expect(doc.headings, isEmpty);
+    });
+  });
 }

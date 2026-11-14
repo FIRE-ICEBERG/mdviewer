@@ -119,9 +119,12 @@ class MainActivity : FlutterActivity() {
     private fun copyDocument(uri: Uri, intentType: String?): Map<String, Any?> {
         var name = "document"
         try {
-            // Only content:// is accepted. A file:// URI from another app could
-            // point at this app's own private files.
-            if (uri.scheme != ContentResolver.SCHEME_CONTENT) return unreadable(name)
+            // Only content:// URIs served by other apps are accepted. A
+            // file:// URI, or a URI of one of this app's own providers, would
+            // let the sender make this app read its own private files.
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT || isOwnProvider(uri)) {
+                return unreadable(name)
+            }
 
             var size: Long? = null
             val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
@@ -162,6 +165,11 @@ class MainActivity : FlutterActivity() {
             // or a misbehaving provider. None of them may crash the app.
             return unreadable(name)
         }
+    }
+
+    private fun isOwnProvider(uri: Uri): Boolean {
+        val authority = uri.authority ?: return true
+        return packageManager.resolveContentProvider(authority, 0)?.packageName == packageName
     }
 
     /** Text shared without a file, for example a selection from a browser. */

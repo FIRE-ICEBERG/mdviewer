@@ -210,6 +210,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('thousands of nested quotes render without crashing', (
+      tester,
+    ) async {
+      await pumpDocument(tester, '${'> ' * 3000}deep text\n');
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining('deep text', findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('nesting at the limit still lays out', (tester) async {
+      await pumpDocument(tester, '${'> ' * 30}text\n');
+
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('text is selectable across blocks', (tester) async {
       await pumpDocument(tester, '# Title\n\nbody\n');
 

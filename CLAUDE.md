@@ -71,7 +71,33 @@ from the generated `AppLocalizations.localizationsDelegates`.
 - Accessibility: semantic labels on icon-only controls, touch targets of at
   least 48dp, layouts that survive large system font scales.
 
+## Files from other apps
+
+`MainActivity.kt` (Android) and `IncomingFilesPlugin` in `AppDelegate.swift`
+(iOS) copy a handed-over document into the app cache and send Dart
+`{path, name}`, `{name, tooLargeBytes}` or `{name, unreadable}` over the
+channel `com.example.mdviewer/incoming_files`. `incoming_files.dart` decodes
+it. Rules for that native code:
+
+- Enforce the 10 MB limit on the bytes actually copied, not on a reported size.
+- Accept only what the system handed over: `content://` from another app on
+  Android; the Documents/Inbox copy or a security-scoped URL on iOS.
+- Never use a name supplied by the sender as a path.
+- `MAX_BYTES` / `maxBytes` must match `maxDocumentBytes` in Dart.
+
+Every way of opening a file goes through `LibraryScreen.importAndOpen`: copy
+into application support first, then view the copy.
+
 ## Tests
 
 `test/` mirrors `lib/`. Fixtures live in `test/fixtures/`. Write the test
 first and watch it fail before implementing.
+
+- Widget tests pump through `test/helpers/pump_app.dart`, which replaces
+  preferences, the recents repository and the incoming-file stream with
+  in-memory fakes. Real file I/O and isolates never complete under a widget
+  test's fake clock; test them with plain `test()`.
+- `test/quality/` guards decisions that live outside Dart: permissions,
+  manifest and Info.plist keys, banned dependencies, accessibility guidelines.
+- Read the diff after `dart fix --apply`; it has produced broken code here.
+
