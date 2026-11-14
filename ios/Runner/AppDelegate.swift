@@ -239,6 +239,11 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// Keep in sync with `maxRenderWidth` in pdf_viewer_screen.dart.
   private static let maxRenderWidth = 2048
 
+  /// Tallest bitmap one page may produce, whatever its aspect ratio. Caps a
+  /// render at 2048x4096 pixels. Keep in sync with `MAX_RENDER_HEIGHT` in
+  /// PdfChannel.kt.
+  private static let maxRenderHeight: CGFloat = 4096
+
   private let queue = DispatchQueue(label: "com.example.mdviewer/pdf")
 
   /// Open documents by the id Dart holds. Touched only on [queue].
@@ -320,8 +325,16 @@ final class PdfPlugin: NSObject, FlutterPlugin {
     guard let document = documents[id], let page = document.page(at: pageIndex) else { return nil }
     let pageSize = Self.displaySize(of: page)
     guard pageSize.width > 0, pageSize.height > 0 else { return nil }
-    let w = CGFloat(min(max(width, 1), Self.maxRenderWidth))
-    let size = CGSize(width: w, height: (w * pageSize.height / pageSize.width).rounded(.up))
+    var w = CGFloat(min(max(width, 1), Self.maxRenderWidth))
+    var h = (w * pageSize.height / pageSize.width).rounded(.up)
+    // A hostile page can be absurdly tall for its width; capping only the
+    // width would still allow an enormous bitmap. Scale down to keep the
+    // pixel count bounded.
+    if h > Self.maxRenderHeight {
+      w = max((w * Self.maxRenderHeight / h).rounded(.down), 1)
+      h = Self.maxRenderHeight
+    }
+    let size = CGSize(width: w, height: h)
     let format = UIGraphicsImageRendererFormat()
     // scale 1: the requested width is in pixels, and opaque: a PDF page with
     // no background stays white, not transparent.

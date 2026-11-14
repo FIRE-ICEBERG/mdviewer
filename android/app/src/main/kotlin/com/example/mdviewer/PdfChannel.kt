@@ -137,8 +137,15 @@ class PdfChannel : MethodChannel.MethodCallHandler {
         if (pageIndex < 0 || pageIndex >= document.renderer.pageCount) return null
         document.renderer.openPage(pageIndex).use { page ->
             if (page.width <= 0 || page.height <= 0) return null
-            val w = width.coerceIn(1, MAX_RENDER_WIDTH)
-            val h = (w.toLong() * page.height / page.width).toInt().coerceAtLeast(1)
+            var w = width.coerceIn(1, MAX_RENDER_WIDTH)
+            var h = (w.toLong() * page.height / page.width).toInt().coerceAtLeast(1)
+            // A hostile page can be absurdly tall for its width; capping only
+            // the width would still allow an enormous bitmap. Scale down to
+            // keep the pixel count bounded.
+            if (h > MAX_RENDER_HEIGHT) {
+                w = (w.toLong() * MAX_RENDER_HEIGHT / h).toInt().coerceAtLeast(1)
+                h = MAX_RENDER_HEIGHT
+            }
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             try {
                 // PdfRenderer leaves uncovered areas transparent.
@@ -158,6 +165,13 @@ class PdfChannel : MethodChannel.MethodCallHandler {
 
         /** Keep in sync with `maxRenderWidth` in pdf_viewer_screen.dart. */
         const val MAX_RENDER_WIDTH = 2048
+
+        /**
+         * Tallest bitmap one page may produce, whatever its aspect ratio.
+         * Caps a render at 2048x4096 ARGB_8888 = 32 MB. Keep in sync with
+         * `maxRenderHeight` in `PdfPlugin` (AppDelegate.swift).
+         */
+        const val MAX_RENDER_HEIGHT = 4096
 
         val UNREADABLE = mapOf<String, Any?>("error" to "unreadable")
     }
