@@ -10,14 +10,16 @@ part of 'viewer_providers.dart';
 // ignore_for_file: type=lint, type=warning
 /// Loads and parses [source] off the main isolate.
 ///
-/// Auto-disposed: the parsed document is released when its viewer closes.
+/// Auto-disposed: the parsed document is released when its viewer closes, and
+/// a parse still running then is stopped.
 
 @ProviderFor(document)
 final documentProvider = DocumentFamily._();
 
 /// Loads and parses [source] off the main isolate.
 ///
-/// Auto-disposed: the parsed document is released when its viewer closes.
+/// Auto-disposed: the parsed document is released when its viewer closes, and
+/// a parse still running then is stopped.
 
 final class DocumentProvider
     extends
@@ -31,7 +33,8 @@ final class DocumentProvider
         $FutureProvider<Result<ParsedDocument>> {
   /// Loads and parses [source] off the main isolate.
   ///
-  /// Auto-disposed: the parsed document is released when its viewer closes.
+  /// Auto-disposed: the parsed document is released when its viewer closes, and
+  /// a parse still running then is stopped.
   DocumentProvider._({
     required DocumentFamily super.from,
     required DocumentSource super.argument,
@@ -76,11 +79,12 @@ final class DocumentProvider
   }
 }
 
-String _$documentHash() => r'95c23fb2820716f877520462e4a8b191aa5be2a9';
+String _$documentHash() => r'7163144c089b8fce0966454b3d1a7d5855800dfb';
 
 /// Loads and parses [source] off the main isolate.
 ///
-/// Auto-disposed: the parsed document is released when its viewer closes.
+/// Auto-disposed: the parsed document is released when its viewer closes, and
+/// a parse still running then is stopped.
 
 final class DocumentFamily extends $Family
     with
@@ -99,7 +103,8 @@ final class DocumentFamily extends $Family
 
   /// Loads and parses [source] off the main isolate.
   ///
-  /// Auto-disposed: the parsed document is released when its viewer closes.
+  /// Auto-disposed: the parsed document is released when its viewer closes, and
+  /// a parse still running then is stopped.
 
   DocumentProvider call(DocumentSource source) =>
       DocumentProvider._(argument: source, from: this);

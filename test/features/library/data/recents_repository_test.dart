@@ -89,12 +89,29 @@ void main() {
 
     test('rejects an unsupported file type without copying', () async {
       final result = await repository.store((
-        path: source('a.pdf', 'x').path,
-        name: 'a.pdf',
+        path: source('a.html', 'x').path,
+        name: 'a.html',
       ));
 
       expect((result as Err<StoredFile>).failure, isA<UnsupportedFileType>());
       expect(storedNames(), isEmpty);
+    });
+
+    test('stores a PDF with a .pdf suffix that pathOf finds again', () async {
+      final stored = await store('scan.pdf', '%PDF-fake');
+
+      expect(storedNames(), ['${stored.id}.pdf']);
+      final copy = File(repository.pathOf(recentFor(stored, 'scan.pdf')));
+      expect(copy.readAsStringSync(), '%PDF-fake');
+    });
+
+    test('load keeps a stored PDF', () async {
+      final a = recentFor(await store('scan.pdf', '%PDF-fake'), 'scan.pdf');
+      await repository.save([a]);
+
+      final reloaded = RecentsRepository(prefs, storage);
+      expect(await reloaded.load(), [a]);
+      expect(storedNames(), ['${a.id}.pdf']);
     });
 
     test('rejects a file over 10 MB without copying', () async {

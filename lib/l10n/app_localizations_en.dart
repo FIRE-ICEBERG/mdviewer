@@ -33,7 +33,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnsupportedType =>
-      'Only .md, .markdown and .txt files can be opened.';
+      'Only .md, .markdown, .txt and .pdf files can be opened.';
+
+  @override
+  String get errorFileProtected =>
+      'This file is password-protected and cannot be opened.';
+
+  @override
+  String pdfPageLabel(int page, int total) {
+    return 'Page $page of $total';
+  }
+
+  @override
+  String get pdfGoToPage => 'Go to page';
 
   @override
   String get errorPickerFailed => 'The file picker could not be opened.';

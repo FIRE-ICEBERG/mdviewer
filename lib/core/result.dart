@@ -36,3 +36,8 @@ final class FileUnreadable extends AppFailure {
 final class UnsupportedFileType extends AppFailure {
   const new();
 }
+
+/// The file is password-protected and cannot be opened without one.
+final class FileProtected extends AppFailure {
+  const new();
+}

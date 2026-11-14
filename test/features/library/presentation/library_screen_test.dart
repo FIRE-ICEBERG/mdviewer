@@ -9,8 +9,11 @@ import 'package:mdviewer/features/library/data/recents_repository.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/features/library/presentation/library_screen.dart';
+import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 
@@ -49,6 +52,19 @@ void main() {
           loaded.add(source);
           return Ok(parseMarkdown('# Content of ${source.name}\n'));
         }),
+        // Every PDF "opens" as a single page whose image never arrives; the
+        // static placeholder lets pumpAndSettle settle.
+        pdfDocumentProvider.overrideWith(
+          (ref, source) async => Ok(
+            PdfDocument(
+              id: 1,
+              pageSizes: const [(width: 612.0, height: 792.0)],
+            ),
+          ),
+        ),
+        pdfPageProvider.overrideWith(
+          (ref, request) async => throw PlatformException(code: 'render'),
+        ),
       ],
     );
     await tester.pumpAndSettle();
@@ -203,7 +219,7 @@ void main() {
     testWidgets('an unsupported file shows why', (tester) async {
       await pumpLibrary(
         tester,
-        pick: () async => (path: '/cache/a.pdf', name: 'a.pdf'),
+        pick: () async => (path: '/cache/a.html', name: 'a.html'),
         storeResult: const Err(UnsupportedFileType()),
       );
 
@@ -211,9 +227,23 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Only .md, .markdown and .txt files can be opened.'),
+        find.text('Only .md, .markdown, .txt and .pdf files can be opened.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a picked PDF opens in the PDF viewer', (tester) async {
+      await pumpLibrary(
+        tester,
+        pick: () async => (path: '/cache/scan.pdf', name: 'scan.pdf'),
+      );
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PdfViewerScreen), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsNothing);
+      expect(find.text('scan.pdf'), findsOneWidget);
     });
 
     testWidgets('cancelling the picker stays on the library', (tester) async {

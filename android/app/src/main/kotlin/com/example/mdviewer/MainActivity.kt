@@ -24,6 +24,7 @@ import java.util.concurrent.Executors
  */
 class MainActivity : FlutterActivity() {
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
+    private val pdf = PdfChannel()
     private var eventSink: EventChannel.EventSink? = null
 
     /** Documents that arrived while Dart was not listening yet. */
@@ -41,6 +42,7 @@ class MainActivity : FlutterActivity() {
         io.execute { incomingDir().deleteRecursively() }
 
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        pdf.register(messenger)
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "getInitialFile") {
                 val launch = launchIntent
@@ -73,6 +75,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        pdf.dispose()
         io.shutdown()
         super.onDestroy()
     }
@@ -220,6 +223,7 @@ class MainActivity : FlutterActivity() {
         return when (mimeType) {
             "text/markdown", "text/x-markdown" -> "$clean.md"
             "text/plain" -> "$clean.txt"
+            "application/pdf" -> "$clean.pdf"
             else -> clean
         }
     }
@@ -245,6 +249,6 @@ class MainActivity : FlutterActivity() {
         /** Keep in sync with `maxDocumentBytes` in document_loader.dart. */
         const val MAX_BYTES = 10L * 1024 * 1024
 
-        val SUPPORTED_EXTENSIONS = listOf("md", "markdown", "txt")
+        val SUPPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "pdf")
     }
 }

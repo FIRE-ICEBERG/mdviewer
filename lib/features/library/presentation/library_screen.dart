@@ -8,8 +8,10 @@ import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
+import 'package:mdviewer/features/viewer/data/document_loader.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
@@ -43,12 +45,10 @@ class LibraryScreen extends ConsumerWidget {
   ) async {
     final result = await ref.read(recentsProvider.notifier).importFile(source);
     final screen = switch (result) {
-      Ok(:final value) => ViewerScreen(
-        source: (
-          path: ref.read(recentsRepositoryProvider).pathOf(value),
-          name: value.name,
-        ),
-      ),
+      Ok(:final value) => _viewerFor((
+        path: ref.read(recentsRepositoryProvider).pathOf(value),
+        name: value.name,
+      )),
       Err(:final failure) => DocumentFailureScreen(
         name: source.name,
         failure: failure,
@@ -56,6 +56,13 @@ class LibraryScreen extends ConsumerWidget {
     };
     navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
   }
+
+  /// The screen that can show [source]: pages for a PDF, parsed Markdown for
+  /// everything else.
+  static Widget _viewerFor(DocumentSource source) =>
+      isPdfDocumentName(source.name)
+      ? PdfViewerScreen(source: source)
+      : ViewerScreen(source: source);
 
   void _openIncoming(BuildContext context, WidgetRef ref, IncomingFile file) {
     // A hand-over replaces whatever is open: back returns to the library, and
@@ -78,7 +85,7 @@ class LibraryScreen extends ConsumerWidget {
     unawaited(ref.read(recentsProvider.notifier).touch(file));
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ViewerScreen(source: (path: path, name: file.name)),
+        builder: (_) => _viewerFor((path: path, name: file.name)),
       ),
     );
   }
