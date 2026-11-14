@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/app.dart';
 import 'package:mdviewer/core/preferences.dart';
+import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/data/recents_repository.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
@@ -16,9 +17,13 @@ import 'test_preferences.dart';
 String fixture(String name) => File('test/fixtures/$name').readAsStringSync();
 
 /// Overrides every provider that would otherwise touch the platform.
+///
+/// [incoming] stands in for files handed over by other apps; by default none
+/// ever arrive.
 Future<List<Override>> testOverrides({
   Map<String, Object> preferences = const {},
   RecentsRepository? recents,
+  Stream<IncomingFile>? incoming,
   List<Override> overrides = const [],
 }) async => [
   sharedPreferencesProvider.overrideWithValue(
@@ -26,6 +31,9 @@ Future<List<Override>> testOverrides({
   ),
   recentsRepositoryProvider.overrideWithValue(
     recents ?? FakeRecentsRepository(),
+  ),
+  incomingFileProvider.overrideWith(
+    (ref) => incoming ?? const Stream<IncomingFile>.empty(),
   ),
   ...overrides,
 ];
@@ -47,6 +55,7 @@ Future<void> pumpApp(
   List<Override> overrides = const [],
   Map<String, Object> preferences = const {},
   RecentsRepository? recents,
+  Stream<IncomingFile>? incoming,
   Size? surfaceSize,
 }) async {
   _setSurface(tester, surfaceSize);
@@ -55,6 +64,7 @@ Future<void> pumpApp(
       overrides: await testOverrides(
         preferences: preferences,
         recents: recents,
+        incoming: incoming,
         overrides: overrides,
       ),
       child: MaterialApp(

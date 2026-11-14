@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:mdviewer/core/preferences.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/library/data/document_picker.dart';
+import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/data/recents_repository.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
@@ -12,6 +13,19 @@ part 'library_providers.g.dart';
 
 @riverpod
 DocumentPicker documentPicker(Ref ref) => const DocumentPicker();
+
+@Riverpod(keepAlive: true)
+IncomingFiles incomingFiles(Ref ref) => const IncomingFiles();
+
+/// Each file another app hands over: first the one the app was launched
+/// with, if any, then those that arrive while it runs.
+@Riverpod(keepAlive: true)
+Stream<IncomingFile> incomingFile(Ref ref) async* {
+  final channel = ref.watch(incomingFilesProvider);
+  final initial = await channel.initialFile();
+  if (initial != null) yield initial;
+  yield* channel.opened;
+}
 
 /// Directory inside application support that holds the stored copies.
 /// Overridden in `main` once the platform path is known.

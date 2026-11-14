@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/data/recents_repository.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
@@ -26,6 +29,7 @@ void main() {
     Future<DocumentSource?> Function()? pick,
     List<RecentFile> recents = const [],
     Result<StoredFile>? storeResult,
+    Stream<IncomingFile>? incoming,
   }) async {
     repository = FakeRecentsRepository(
       initial: recents,
@@ -37,6 +41,7 @@ void main() {
       tester,
       const LibraryScreen(),
       recents: repository,
+      incoming: incoming,
       overrides: [
         documentPickerProvider.overrideWithValue(picker),
         // Every document "loads" as a heading with its own file name.
@@ -221,6 +226,101 @@ void main() {
 
       expect(find.text('The file picker could not be opened.'), findsOneWidget);
       expect(find.byType(ViewerScreen), findsNothing);
+    });
+  });
+
+  group('a file handed over by another app', () {
+    const incomingSource = (path: '/cache/incoming/1', name: 'shared.md');
+
+    testWidgets('is imported and shown', (tester) async {
+      final incoming = StreamController<IncomingFile>();
+      addTearDown(incoming.close);
+      await pumpLibrary(tester, incoming: incoming.stream);
+
+      incoming.add(const IncomingDocument(incomingSource));
+      await tester.pumpAndSettle();
+
+      expect(repository.stored, [incomingSource]);
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(find.text('shared.md'), findsOneWidget);
+      expect(loaded.single.path, startsWith('/recents/'));
+    });
+
+    testWidgets('that was rejected by the platform shows the reason', (
+      tester,
+    ) async {
+      final incoming = StreamController<IncomingFile>();
+      addTearDown(incoming.close);
+      await pumpLibrary(tester, incoming: incoming.stream);
+
+      incoming.add(
+        const IncomingRejected(
+          name: 'huge.md',
+          failure: FileTooLarge(
+            sizeBytes: 30 * 1024 * 1024,
+            limitBytes: 10 * 1024 * 1024,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('huge.md'), findsOneWidget);
+      expect(
+        find.text(
+          'This file is too large to open (30 MB). The limit is 10 MB.',
+        ),
+        findsOneWidget,
+      );
+      expect(repository.stored, isEmpty);
+    });
+
+    testWidgets('opens again when the same file is handed over twice', (
+      tester,
+    ) async {
+      final incoming = StreamController<IncomingFile>();
+      addTearDown(incoming.close);
+      await pumpLibrary(tester, incoming: incoming.stream);
+
+      // Decoded the way native events are: a fresh object per hand-over.
+      IncomingFile handOver() => parseIncomingFile({
+        'path': incomingSource.path,
+        'name': incomingSource.name,
+      })!;
+
+      incoming.add(handOver());
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ViewerScreen), findsNothing);
+
+      incoming.add(handOver());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(repository.stored, hasLength(2));
+    });
+
+    testWidgets('opens on top of a document that is already open', (
+      tester,
+    ) async {
+      final incoming = StreamController<IncomingFile>();
+      addTearDown(incoming.close);
+      await pumpLibrary(
+        tester,
+        recents: [recentFile(1)],
+        incoming: incoming.stream,
+      );
+      await tester.tap(find.text('file1.md'));
+      await tester.pumpAndSettle();
+
+      incoming.add(const IncomingDocument(incomingSource));
+      await tester.pumpAndSettle();
+
+      expect(find.text('shared.md'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('file1.md'), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsOneWidget);
     });
   });
 

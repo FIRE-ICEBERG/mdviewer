@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
@@ -56,6 +57,20 @@ class LibraryScreen extends ConsumerWidget {
     navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
+  void _openIncoming(BuildContext context, WidgetRef ref, IncomingFile file) {
+    final navigator = Navigator.of(context);
+    switch (file) {
+      case IncomingDocument(:final source):
+        unawaited(importAndOpen(ref, navigator, source));
+      case IncomingRejected(:final name, :final failure):
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => DocumentFailureScreen(name: name, failure: failure),
+          ),
+        );
+    }
+  }
+
   void _openRecent(BuildContext context, WidgetRef ref, RecentFile file) {
     final path = ref.read(recentsRepositoryProvider).pathOf(file);
     unawaited(ref.read(recentsProvider.notifier).touch(file));
@@ -70,6 +85,11 @@ class LibraryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final recents = ref.watch(recentsProvider);
+    // This screen is the root route, so it is always there to receive files
+    // from "Open with" and the share sheet.
+    ref.listen(incomingFileProvider, (_, next) {
+      if (next case AsyncData(:final value)) _openIncoming(context, ref, value);
+    });
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),

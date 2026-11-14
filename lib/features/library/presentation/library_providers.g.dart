@@ -50,6 +50,94 @@ final class DocumentPickerProvider
 
 String _$documentPickerHash() => r'c769246834bb88a93ee5294e623b36a917d50f52';
 
+@ProviderFor(incomingFiles)
+final incomingFilesProvider = IncomingFilesProvider._();
+
+final class IncomingFilesProvider
+    extends $FunctionalProvider<IncomingFiles, IncomingFiles, IncomingFiles>
+    with $Provider<IncomingFiles> {
+  IncomingFilesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'incomingFilesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$incomingFilesHash();
+
+  @$internal
+  @override
+  $ProviderElement<IncomingFiles> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  IncomingFiles create(Ref ref) {
+    return incomingFiles(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(IncomingFiles value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<IncomingFiles>(value),
+    );
+  }
+}
+
+String _$incomingFilesHash() => r'dfbfea921fe65987c684fcdae406cdd81b9f0563';
+
+/// Each file another app hands over: first the one the app was launched
+/// with, if any, then those that arrive while it runs.
+
+@ProviderFor(incomingFile)
+final incomingFileProvider = IncomingFileProvider._();
+
+/// Each file another app hands over: first the one the app was launched
+/// with, if any, then those that arrive while it runs.
+
+final class IncomingFileProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<IncomingFile>,
+          IncomingFile,
+          Stream<IncomingFile>
+        >
+    with $FutureModifier<IncomingFile>, $StreamProvider<IncomingFile> {
+  /// Each file another app hands over: first the one the app was launched
+  /// with, if any, then those that arrive while it runs.
+  IncomingFileProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'incomingFileProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$incomingFileHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<IncomingFile> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<IncomingFile> create(Ref ref) {
+    return incomingFile(ref);
+  }
+}
+
+String _$incomingFileHash() => r'f399024990c4a602ea7a2b30478f1d81265d1a4f';
+
 /// Directory inside application support that holds the stored copies.
 /// Overridden in `main` once the platform path is known.
 
