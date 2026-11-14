@@ -15,5 +15,13 @@
   "imageBlocked": "차단된 이미지",
   "imageUnavailable": "이미지를 표시할 수 없음",
   "taskDone": "완료",
-  "taskOpen": "미완료"
+  "taskOpen": "미완료",
+  "tableOfContents": "목차",
+  "tocEmpty": "이 문서에는 제목이 없습니다.",
+  "searchInDocument": "문서 내 검색",
+  "searchHint": "검색",
+  "searchPrevious": "이전 결과",
+  "searchNext": "다음 결과",
+  "searchClose": "검색 닫기",
+  "searchPosition": "결과 {total}개 중 {current}번째"
 }

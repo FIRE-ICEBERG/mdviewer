@@ -1,5 +1,6 @@
 import 'package:markdown/markdown.dart' as md;
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
+import 'package:mdviewer/features/viewer/domain/search.dart';
 
 final _htmlComment = RegExp(r'^\s*<!--[\s\S]*-->\s*$');
 
@@ -18,7 +19,7 @@ ParsedDocument parseMarkdown(String source) {
     final blockNode = _blockNode(node);
     if (blockNode == null) continue;
     _collectHeadings(blockNode, blocks.length, headings);
-    blocks.add(DocBlock(node: blockNode));
+    blocks.add(DocBlock(node: blockNode, searchText: searchTextOf(blockNode)));
   }
   return ParsedDocument(
     blocks: List.unmodifiable(blocks),

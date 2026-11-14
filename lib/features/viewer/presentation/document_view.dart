@@ -1,27 +1,37 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/security/link_policy.dart';
+import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
+import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/block_view.dart';
 import 'package:mdviewer/features/viewer/presentation/markdown_style.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
+import 'package:path/path.dart' as p;
 
 /// The scrollable, selectable body of a parsed document.
 ///
 /// Blocks are built lazily as they approach the viewport.
 class DocumentView extends ConsumerWidget {
   const new({
+    required this.source,
     required this.document,
-    required this.baseDir,
     required this.allowRemoteImages,
+    this.controller,
     super.key,
   });
 
+  /// Where [document] came from. Relative images resolve against its
+  /// directory, and search results are looked up by it.
+  final DocumentSource source;
   final ParsedDocument document;
-  final String? baseDir;
   final bool allowRemoteImages;
+
+  /// Jumps the view to a block, for the table of contents and search.
+  final BlockListController? controller;
 
   Future<void> _openLink(
     BuildContext context,
@@ -47,20 +57,21 @@ class DocumentView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final styleSheet = buildMarkdownStyleSheet(Theme.of(context));
+    final baseDir = p.dirname(source.path);
     final blocks = document.blocks;
     final list = SelectionArea(
-      child: ListView.builder(
+      child: BlockList(
+        controller: controller,
         padding: const EdgeInsets.all(16),
         itemCount: blocks.length,
-        itemBuilder: (context, index) => Padding(
-          padding: EdgeInsets.only(bottom: styleSheet.blockSpacing ?? 0),
-          child: BlockView(
-            block: blocks[index],
-            styleSheet: styleSheet,
-            baseDir: baseDir,
-            allowRemoteImages: allowRemoteImages,
-            onTapLink: (href) => _openLink(context, ref, href),
-          ),
+        itemBuilder: (context, index) => _BlockItem(
+          source: source,
+          index: index,
+          block: blocks[index],
+          styleSheet: styleSheet,
+          baseDir: baseDir,
+          allowRemoteImages: allowRemoteImages,
+          onTapLink: (href) => _openLink(context, ref, href),
         ),
       ),
     );
@@ -70,5 +81,46 @@ class DocumentView extends ConsumerWidget {
     // package imports material_ui.
     // ignore: deprecated_member_use
     return MaterialUiCompatibilityBridge(child: list);
+  }
+}
+
+/// One block plus the spacing below it. Watches only its own slice of the
+/// search state, so stepping through matches rebuilds two blocks, not all.
+class _BlockItem extends ConsumerWidget {
+  const new({
+    required this.source,
+    required this.index,
+    required this.block,
+    required this.styleSheet,
+    required this.baseDir,
+    required this.allowRemoteImages,
+    required this.onTapLink,
+  });
+
+  final DocumentSource source;
+  final int index;
+  final DocBlock block;
+  final MarkdownStyleSheet styleSheet;
+  final String baseDir;
+  final bool allowRemoteImages;
+  final ValueChanged<String?> onTapLink;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final highlights = ref.watch(
+      documentSearchProvider(source)
+          .select((search) => search.highlightsFor(index)),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: styleSheet.blockSpacing ?? 0),
+      child: BlockView(
+        block: block,
+        highlights: highlights,
+        styleSheet: styleSheet,
+        baseDir: baseDir,
+        allowRemoteImages: allowRemoteImages,
+        onTapLink: onTapLink,
+      ),
+    );
   }
 }

@@ -1,6 +1,16 @@
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// How a search match is painted.
+TextStyle matchStyle(ColorScheme colors) => TextStyle(
+  backgroundColor: colors.tertiaryContainer,
+  color: colors.onTertiaryContainer,
+);
+
+/// How the match the reader is currently on is painted.
+TextStyle currentMatchStyle(ColorScheme colors) =>
+    TextStyle(backgroundColor: colors.tertiary, color: colors.onTertiary);
+
 /// Builds the Markdown style sheet from the app theme.
 ///
 /// Built from plain painting types only, so it does not depend on the
@@ -18,7 +28,7 @@ MarkdownStyleSheet buildMarkdownStyleSheet(ThemeData theme) {
     height: 1.25,
   );
 
-  return MarkdownStyleSheet(
+  final sheet = MarkdownStyleSheet(
     a: TextStyle(
       color: colors.primary,
       decoration: TextDecoration.underline,
@@ -77,4 +87,10 @@ MarkdownStyleSheet buildMarkdownStyleSheet(ThemeData theme) {
       border: Border(top: BorderSide(color: colors.outlineVariant)),
     ),
   );
+  // Search wraps matches in `mark` elements. Registering a style for the tag
+  // lets the package render them as ordinary inline text, so trimming and
+  // link taps keep working, which a custom element builder would lose.
+  sheet.styles['mark'] = matchStyle(colors);
+  sheet.styles['mark-current'] = currentMatchStyle(colors);
+  return sheet;
 }

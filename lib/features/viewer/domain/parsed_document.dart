@@ -16,11 +16,14 @@ final class ParsedDocument {
 
 /// One top-level block: a paragraph, list, table, code block, and so on.
 final class DocBlock {
-  const new({required this.node});
+  const new({required this.node, required this.searchText});
 
   /// The block's syntax tree. Read-only by convention: never mutate it after
   /// parsing. Derive a new node instead.
   final md.Node node;
+
+  /// The block's text prepared for searching. See `searchTextOf`.
+  final String searchText;
 
   /// 1-6 when the block itself is a heading, otherwise null.
   int? get headingLevel => headingLevelOf(node);

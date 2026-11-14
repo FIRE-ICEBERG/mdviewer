@@ -6,8 +6,12 @@
   "errorFileTooLarge": "This file is too large to open ({size} MB). The limit is {limit} MB.",
   "@errorFileTooLarge": {
     "placeholders": {
-      "size": {"type": "String"},
-      "limit": {"type": "String"}
+      "size": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
     }
   },
   "errorFileUnreadable": "This file could not be read.",
@@ -21,5 +25,23 @@
   "imageBlocked": "Image blocked",
   "imageUnavailable": "Image unavailable",
   "taskDone": "Completed",
-  "taskOpen": "Not completed"
+  "taskOpen": "Not completed",
+  "tableOfContents": "Table of contents",
+  "tocEmpty": "This document has no headings.",
+  "searchInDocument": "Search in document",
+  "searchHint": "Search",
+  "searchPrevious": "Previous match",
+  "searchNext": "Next match",
+  "searchClose": "Close search",
+  "searchPosition": "Match {current} of {total}",
+  "@searchPosition": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

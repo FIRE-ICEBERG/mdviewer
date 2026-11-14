@@ -59,4 +59,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskOpen => 'Not completed';
+
+  @override
+  String get tableOfContents => 'Table of contents';
+
+  @override
+  String get tocEmpty => 'This document has no headings.';
+
+  @override
+  String get searchInDocument => 'Search in document';
+
+  @override
+  String get searchHint => 'Search';
+
+  @override
+  String get searchPrevious => 'Previous match';
+
+  @override
+  String get searchNext => 'Next match';
+
+  @override
+  String get searchClose => 'Close search';
+
+  @override
+  String searchPosition(int current, int total) {
+    return 'Match $current of $total';
+  }
 }

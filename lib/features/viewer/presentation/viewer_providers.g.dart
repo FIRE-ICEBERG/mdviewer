@@ -153,3 +153,110 @@ final class LinkOpenerProvider
 }
 
 String _$linkOpenerHash() => r'4e4ec038061cbf0a1ef6f2b02d9b7ea2f266a4f2';
+
+/// In-document search for one open document.
+
+@ProviderFor(DocumentSearch)
+final documentSearchProvider = DocumentSearchFamily._();
+
+/// In-document search for one open document.
+final class DocumentSearchProvider
+    extends $NotifierProvider<DocumentSearch, SearchState> {
+  /// In-document search for one open document.
+  DocumentSearchProvider._({
+    required DocumentSearchFamily super.from,
+    required DocumentSource super.argument,
+  }) : super(
+         retry: null,
+         name: r'documentSearchProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$documentSearchHash();
+
+  @override
+  String toString() {
+    return r'documentSearchProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  DocumentSearch create() => DocumentSearch();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SearchState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SearchState>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DocumentSearchProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$documentSearchHash() => r'1f31eda577e5988ccac75e9a6e4df6193dc0385d';
+
+/// In-document search for one open document.
+
+final class DocumentSearchFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          DocumentSearch,
+          SearchState,
+          SearchState,
+          SearchState,
+          DocumentSource
+        > {
+  DocumentSearchFamily._()
+    : super(
+        retry: null,
+        name: r'documentSearchProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// In-document search for one open document.
+
+  DocumentSearchProvider call(DocumentSource source) =>
+      DocumentSearchProvider._(argument: source, from: this);
+
+  @override
+  String toString() => r'documentSearchProvider';
+}
+
+/// In-document search for one open document.
+
+abstract class _$DocumentSearch extends $Notifier<SearchState> {
+  late final _$args = ref.$arg as DocumentSource;
+  DocumentSource get source => _$args;
+
+  SearchState build(DocumentSource source);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<SearchState, SearchState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<SearchState, SearchState>,
+              SearchState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}

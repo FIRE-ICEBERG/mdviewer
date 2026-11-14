@@ -4,7 +4,9 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/security/image_policy.dart';
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
+import 'package:mdviewer/features/viewer/domain/search.dart';
 import 'package:mdviewer/features/viewer/presentation/code_block_view.dart';
+import 'package:mdviewer/features/viewer/presentation/code_highlighter.dart';
 import 'package:mdviewer/features/viewer/presentation/md_image.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
@@ -19,10 +21,14 @@ class BlockView extends StatefulWidget {
     required this.baseDir,
     required this.allowRemoteImages,
     required this.onTapLink,
+    this.highlights,
     super.key,
   });
 
   final DocBlock block;
+
+  /// Search matches to mark in this block, if any.
+  final BlockHighlights? highlights;
   final MarkdownStyleSheet styleSheet;
 
   /// Directory that relative image paths resolve against.
@@ -45,6 +51,7 @@ class _BlockViewState extends State<BlockView>
   void didUpdateWidget(BlockView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.block != widget.block ||
+        oldWidget.highlights != widget.highlights ||
         oldWidget.styleSheet != widget.styleSheet ||
         oldWidget.baseDir != widget.baseDir ||
         oldWidget.allowRemoteImages != widget.allowRemoteImages) {
@@ -81,6 +88,14 @@ class _BlockViewState extends State<BlockView>
   List<Widget> _buildChildren() {
     _disposeRecognizers();
     final styleSheet = widget.styleSheet;
+    final highlights = widget.highlights;
+    final node = highlights == null
+        ? widget.block.node
+        : highlightNode(
+            widget.block.node,
+            highlights.matches,
+            current: highlights.current,
+          );
     return MarkdownBuilder(
       delegate: this,
       selectable: false,
@@ -105,7 +120,7 @@ class _BlockViewState extends State<BlockView>
       builders: {'pre': _CodeBlockBuilder(styleSheet.code)},
       paddingBuilders: const {},
       listItemCrossAxisAlignment: MarkdownListItemCrossAxisAlignment.baseline,
-    ).build([widget.block.node]);
+    ).build([node]);
   }
 
   @override
@@ -137,11 +152,28 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
   ) {
     final code = element.children?.firstOrNull;
     final languageClass = code is md.Element ? code.attributes['class'] : null;
+    // Search marks arrive as `mark` children of the code element.
+    final highlights = <CodeHighlight>[];
+    var offset = 0;
+    final codeChildren =
+        (code is md.Element ? code : element).children ?? const <md.Node>[];
+    for (final child in codeChildren) {
+      final end = offset + child.textContent.length;
+      if (child is md.Element && child.tag.startsWith('mark')) {
+        highlights.add((
+          start: offset,
+          end: end,
+          current: child.tag == 'mark-current',
+        ));
+      }
+      offset = end;
+    }
     final text = element.textContent;
     return CodeBlockView(
       code: text.endsWith('\n') ? text.substring(0, text.length - 1) : text,
       language: languageClass?.replaceFirst('language-', ''),
       textStyle: _textStyle,
+      highlights: highlights,
     );
   }
 }

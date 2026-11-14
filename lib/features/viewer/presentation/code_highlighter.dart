@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show Brightness;
 
 import 'package:flutter/painting.dart';
@@ -34,4 +35,60 @@ TextSpan? highlightCode(
   );
   _highlight.highlight(code: code, language: language).render(renderer);
   return renderer.span;
+}
+
+/// A character range of a code block to mark as a search match.
+typedef CodeHighlight = ({int start, int end, bool current});
+
+/// Returns [span] with [style] (or [currentStyle]) layered over the characters
+/// covered by [highlights], keeping the syntax colors underneath.
+///
+/// [highlights] must be in ascending order. Offsets count characters of the
+/// span's plain text.
+TextSpan markRanges(
+  TextSpan span,
+  List<CodeHighlight> highlights, {
+  required TextStyle style,
+  required TextStyle currentStyle,
+}) {
+  if (highlights.isEmpty) return span;
+  var offset = 0;
+
+  InlineSpan visit(InlineSpan node) {
+    if (node is! TextSpan) return node;
+    final text = node.text;
+    final pieces = <InlineSpan>[];
+    if (text != null) {
+      final start = offset;
+      final end = offset += text.length;
+      var cursor = start;
+      for (final highlight in highlights) {
+        if (highlight.end <= cursor || highlight.start >= end) continue;
+        final from = math.max(highlight.start, cursor);
+        final to = math.min(highlight.end, end);
+        if (from > cursor) {
+          pieces.add(
+            TextSpan(text: text.substring(cursor - start, from - start)),
+          );
+        }
+        pieces.add(
+          TextSpan(
+            text: text.substring(from - start, to - start),
+            style: highlight.current ? currentStyle : style,
+          ),
+        );
+        cursor = to;
+      }
+      if (pieces.isNotEmpty && cursor < end) {
+        pieces.add(TextSpan(text: text.substring(cursor - start)));
+      }
+    }
+    final children = node.children?.map(visit).toList();
+    if (pieces.isEmpty) {
+      return TextSpan(text: text, style: node.style, children: children);
+    }
+    return TextSpan(style: node.style, children: [...pieces, ...?children]);
+  }
+
+  return visit(span) as TextSpan;
 }

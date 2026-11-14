@@ -58,4 +58,30 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get taskOpen => '미완료';
+
+  @override
+  String get tableOfContents => '목차';
+
+  @override
+  String get tocEmpty => '이 문서에는 제목이 없습니다.';
+
+  @override
+  String get searchInDocument => '문서 내 검색';
+
+  @override
+  String get searchHint => '검색';
+
+  @override
+  String get searchPrevious => '이전 결과';
+
+  @override
+  String get searchNext => '다음 결과';
+
+  @override
+  String get searchClose => '검색 닫기';
+
+  @override
+  String searchPosition(int current, int total) {
+    return '결과 $total개 중 $current번째';
+  }
 }

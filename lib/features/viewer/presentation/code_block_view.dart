@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/features/viewer/presentation/code_highlighter.dart';
+import 'package:mdviewer/features/viewer/presentation/markdown_style.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
 /// A fenced code block: language label, copy button and horizontally
@@ -10,12 +11,16 @@ class CodeBlockView extends StatefulWidget {
     required this.code,
     required this.textStyle,
     this.language,
+    this.highlights = const [],
     super.key,
   });
 
   final String code;
   final String? language;
   final TextStyle? textStyle;
+
+  /// Search matches to mark on top of the syntax colors.
+  final List<CodeHighlight> highlights;
 
   @override
   State<CodeBlockView> createState() => _CodeBlockViewState();
@@ -89,7 +94,12 @@ class _CodeBlockViewState extends State<CodeBlockView> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: Text.rich(
-              _spanFor(theme.brightness),
+              markRanges(
+                _spanFor(theme.brightness),
+                widget.highlights,
+                style: matchStyle(colors),
+                currentStyle: currentMatchStyle(colors),
+              ),
               style: widget.textStyle?.copyWith(
                 backgroundColor: Colors.transparent,
               ),

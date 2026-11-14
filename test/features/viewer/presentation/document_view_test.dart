@@ -25,8 +25,8 @@ void main() {
       tester,
       Scaffold(
         body: DocumentView(
+          source: (path: '/docs/doc.md', name: 'doc.md'),
           document: parseMarkdown(markdown),
-          baseDir: '/docs',
           allowRemoteImages: allowRemoteImages,
         ),
       ),

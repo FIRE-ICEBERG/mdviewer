@@ -69,7 +69,7 @@ void main() {
       final doc = parseMarkdown('# A\n');
 
       expect(
-        () => doc.blocks.add(DocBlock(node: md.Text('x'))),
+        () => doc.blocks.add(DocBlock(node: md.Text('x'), searchText: 'x')),
         throwsUnsupportedError,
       );
       expect(doc.headings.clear, throwsUnsupportedError);
