@@ -43,5 +43,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "settings": "Settings",
+  "settingsTheme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "settingsTextSize": "Text size",
+  "settingsRemoteImages": "Load remote images",
+  "settingsRemoteImagesHint": "Loading an image from the internet tells its server that you opened the document.",
+  "removeRecent": "Remove from recent files"
 }

@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
+import 'package:mdviewer/features/viewer/presentation/code_block_view.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 
@@ -105,6 +107,82 @@ void main() {
       );
 
       expect(result, isA<Ok<ParsedDocument>>());
+    });
+  });
+
+  group('settings', () {
+    double? fontSize(WidgetTester tester, String text) =>
+        renderedSpans(tester).firstWhere((s) => s.text == text).style?.fontSize;
+
+    testWidgets('changing the text size re-renders without re-parsing', (
+      tester,
+    ) async {
+      var loads = 0;
+      await pumpViewer(tester, () async {
+        loads++;
+        return Ok(parseMarkdown('Hello\n'));
+      });
+      final before = fontSize(tester, 'Hello')!;
+
+      containerOf(tester).read(settingsProvider.notifier).setFontScale(1.5);
+      await tester.pump();
+
+      expect(fontSize(tester, 'Hello'), before * 1.5);
+      expect(loads, 1);
+    });
+
+    testWidgets('a stored text size is applied when a document opens', (
+      tester,
+    ) async {
+      await pumpViewer(tester, () async => Ok(parseMarkdown('Hello\n')));
+      final normal = fontSize(tester, 'Hello')!;
+
+      containerOf(tester).read(settingsProvider.notifier).setFontScale(2);
+      await tester.pump();
+
+      expect(fontSize(tester, 'Hello'), normal * 2);
+    });
+
+    testWidgets('code blocks follow the text size too', (tester) async {
+      await pumpViewer(
+        tester,
+        () async => Ok(parseMarkdown('```\nplain\n```\n')),
+      );
+      double codeSize() => tester
+          .widget<RichText>(
+            find
+                .descendant(
+                  of: find.byType(CodeBlockView),
+                  matching: find.byType(RichText),
+                )
+                .last,
+          )
+          .text
+          .style!
+          .fontSize!;
+      final before = codeSize();
+
+      containerOf(tester).read(settingsProvider.notifier).setFontScale(1.5);
+      await tester.pump();
+
+      expect(codeSize(), closeTo(before * 1.5, 0.001));
+    });
+
+    testWidgets('turning remote images on loads them in an open document', (
+      tester,
+    ) async {
+      await pumpViewer(
+        tester,
+        () async => Ok(parseMarkdown('![logo](https://example.com/a.png)\n')),
+      );
+      expect(find.byType(Image), findsNothing);
+
+      containerOf(tester)
+          .read(settingsProvider.notifier)
+          .setAllowRemoteImages(allow: true);
+      await tester.pump();
+
+      expect(find.byType(Image), findsOneWidget);
     });
   });
 }

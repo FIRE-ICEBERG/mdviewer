@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/library/data/recents_repository.dart';
+import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/features/library/presentation/library_screen.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
@@ -8,54 +11,249 @@ import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 
+import '../../../helpers/fakes.dart';
 import '../../../helpers/pump_app.dart';
 
 void main() {
   const picked = (path: '/cache/notes.md', name: 'notes.md');
 
+  late FakeRecentsRepository repository;
+  late FakeDocumentPicker picker;
+  late List<DocumentSource> loaded;
+
   Future<void> pumpLibrary(
-    WidgetTester tester,
-    Future<DocumentSource?> Function() pick,
-  ) => pumpApp(
-    tester,
-    const LibraryScreen(),
-    overrides: [
-      documentPickerProvider.overrideWithValue(pick),
-      documentProvider(picked)
-          .overrideWith((ref) async => Ok(parseMarkdown('# Picked\n'))),
-    ],
-  );
-
-  testWidgets('opening a picked file shows it in the viewer', (tester) async {
-    await pumpLibrary(tester, () async => picked);
-
-    await tester.tap(find.text('Open file'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ViewerScreen), findsOneWidget);
-    expect(find.text('notes.md'), findsOneWidget);
-    expect(find.textContaining('Picked', findRichText: true), findsOneWidget);
-  });
-
-  testWidgets('cancelling the picker stays on the library', (tester) async {
-    await pumpLibrary(tester, () async => null);
-
-    await tester.tap(find.text('Open file'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ViewerScreen), findsNothing);
-  });
-
-  testWidgets('a picker failure is reported', (tester) async {
-    await pumpLibrary(
-      tester,
-      () async => throw PlatformException(code: 'already_active'),
+    WidgetTester tester, {
+    Future<DocumentSource?> Function()? pick,
+    List<RecentFile> recents = const [],
+    Result<StoredFile>? storeResult,
+  }) async {
+    repository = FakeRecentsRepository(
+      initial: recents,
+      storeResult: storeResult,
     );
+    picker = FakeDocumentPicker(pick ?? () async => picked);
+    loaded = [];
+    await pumpApp(
+      tester,
+      const LibraryScreen(),
+      recents: repository,
+      overrides: [
+        documentPickerProvider.overrideWithValue(picker),
+        // Every document "loads" as a heading with its own file name.
+        documentProvider.overrideWith((ref, source) async {
+          loaded.add(source);
+          return Ok(parseMarkdown('# Content of ${source.name}\n'));
+        }),
+      ],
+    );
+    await tester.pumpAndSettle();
+  }
 
-    await tester.tap(find.text('Open file'));
-    await tester.pump();
+  group('recent files', () {
+    testWidgets('an empty list says so', (tester) async {
+      await pumpLibrary(tester);
 
-    expect(find.text('The file picker could not be opened.'), findsOneWidget);
-    expect(find.byType(ViewerScreen), findsNothing);
+      expect(find.text('No recent files'), findsOneWidget);
+    });
+
+    testWidgets('are listed most recent first with date and size', (
+      tester,
+    ) async {
+      await pumpLibrary(tester, recents: [recentFile(3), recentFile(1)]);
+
+      expect(find.text('No recent files'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('file3.md')).dy,
+        lessThan(tester.getTopLeft(find.text('file1.md')).dy),
+      );
+      expect(find.text('Nov 3, 2026 · 1.5 KB'), findsOneWidget);
+    });
+
+    testWidgets('tapping one opens its stored copy and moves it first', (
+      tester,
+    ) async {
+      await pumpLibrary(tester, recents: [recentFile(3), recentFile(1)]);
+
+      await tester.tap(find.text('file1.md'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(loaded.single, (
+        path: repository.pathOf(recentFile(1)),
+        name: 'file1.md',
+      ));
+      expect(repository.saved.map((f) => f.id), [
+        recentFile(1).id,
+        recentFile(3).id,
+      ]);
+    });
+
+    testWidgets('swiping one away removes it and deletes its copy', (
+      tester,
+    ) async {
+      await pumpLibrary(tester, recents: [recentFile(3), recentFile(1)]);
+
+      await tester.drag(find.text('file3.md'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('file3.md'), findsNothing);
+      expect(find.text('file1.md'), findsOneWidget);
+      expect(repository.deleted, [recentFile(3)]);
+      expect(repository.saved, [recentFile(1)]);
+    });
+
+    testWidgets('rows are at least 48dp tall', (tester) async {
+      await pumpLibrary(tester, recents: [recentFile(1)]);
+
+      expect(
+        tester.getSize(find.byType(ListTile)).height,
+        greaterThanOrEqualTo(48),
+      );
+    });
+  });
+
+  group('opening a file', () {
+    testWidgets('imports the picked file and shows the stored copy', (
+      tester,
+    ) async {
+      await pumpLibrary(tester);
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(repository.stored, [picked]);
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(find.text('notes.md'), findsOneWidget);
+      expect(
+        find.textContaining('Content of notes.md', findRichText: true),
+        findsOneWidget,
+      );
+      // The viewer reads the private copy, not the picker's temporary file.
+      expect(loaded.single.path, startsWith('/recents/'));
+    });
+
+    testWidgets('adds the file to the recent list', (tester) async {
+      await pumpLibrary(tester, recents: [recentFile(1)]);
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getTopLeft(find.text('notes.md')).dy,
+        lessThan(tester.getTopLeft(find.text('file1.md')).dy),
+      );
+      expect(repository.saved.first.name, 'notes.md');
+    });
+
+    testWidgets('clears the picker temporary files afterwards', (tester) async {
+      await pumpLibrary(tester);
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(picker.cleared, 1);
+    });
+
+    testWidgets('a file that is too large shows why and is not listed', (
+      tester,
+    ) async {
+      await pumpLibrary(
+        tester,
+        storeResult: const Err(
+          FileTooLarge(
+            sizeBytes: 12 * 1024 * 1024,
+            limitBytes: 10 * 1024 * 1024,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'This file is too large to open (12 MB). The limit is 10 MB.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('notes.md'), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsNothing);
+      expect(repository.saved, isEmpty);
+      expect(picker.cleared, 1);
+    });
+
+    testWidgets('an unsupported file shows why', (tester) async {
+      await pumpLibrary(
+        tester,
+        pick: () async => (path: '/cache/a.pdf', name: 'a.pdf'),
+        storeResult: const Err(UnsupportedFileType()),
+      );
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Only .md, .markdown and .txt files can be opened.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cancelling the picker stays on the library', (tester) async {
+      await pumpLibrary(tester, pick: () async => null);
+
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ViewerScreen), findsNothing);
+      expect(repository.stored, isEmpty);
+    });
+
+    testWidgets('a picker failure is reported', (tester) async {
+      await pumpLibrary(
+        tester,
+        pick: () async => throw PlatformException(code: 'already_active'),
+      );
+
+      await tester.tap(find.text('Open file'));
+      await tester.pump();
+
+      expect(find.text('The file picker could not be opened.'), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsNothing);
+    });
+  });
+
+  group('Recents notifier', () {
+    testWidgets('importing a 21st file evicts the oldest and its copy', (
+      tester,
+    ) async {
+      final full = [for (var n = 20; n >= 1; n--) recentFile(n)];
+      await pumpLibrary(tester, recents: full);
+
+      final result = await containerOf(tester)
+          .read(recentsProvider.notifier)
+          .importFile(picked);
+
+      expect(result, isA<Ok<RecentFile>>());
+      expect(repository.saved, hasLength(20));
+      expect(repository.saved.first.name, 'notes.md');
+      expect(repository.deleted, [recentFile(1)]);
+    });
+
+    testWidgets('a failed import leaves the list unchanged', (tester) async {
+      await pumpLibrary(
+        tester,
+        recents: [recentFile(1)],
+        storeResult: const Err(FileUnreadable()),
+      );
+
+      final result = await containerOf(tester)
+          .read(recentsProvider.notifier)
+          .importFile(picked);
+
+      expect((result as Err<RecentFile>).failure, isA<FileUnreadable>());
+      expect(repository.saved, [recentFile(1)]);
+    });
   });
 }

@@ -241,6 +241,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Match {current} of {total}'**
   String searchPosition(int current, int total);
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @settingsTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get settingsTextSize;
+
+  /// No description provided for @settingsRemoteImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Load remote images'**
+  String get settingsRemoteImages;
+
+  /// No description provided for @settingsRemoteImagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading an image from the internet tells its server that you opened the document.'**
+  String get settingsRemoteImagesHint;
+
+  /// No description provided for @removeRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from recent files'**
+  String get removeRecent;
 }
 
 class _AppLocalizationsDelegate

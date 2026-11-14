@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/features/settings/data/settings_repository.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
 import 'package:mdviewer/features/viewer/presentation/block_view.dart';
 import 'package:mdviewer/features/viewer/presentation/code_block_view.dart';
@@ -27,10 +28,10 @@ void main() {
         body: DocumentView(
           source: (path: '/docs/doc.md', name: 'doc.md'),
           document: parseMarkdown(markdown),
-          allowRemoteImages: allowRemoteImages,
         ),
       ),
       surfaceSize: surfaceSize,
+      preferences: {SettingsRepository.remoteImagesKey: allowRemoteImages},
       overrides: [
         linkOpenerProvider.overrideWithValue((uri) async {
           opened.add(uri);

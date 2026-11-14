@@ -15,13 +15,20 @@ TextStyle currentMatchStyle(ColorScheme colors) =>
 ///
 /// Built from plain painting types only, so it does not depend on the
 /// SDK-bundled Material library that flutter_markdown_plus still imports.
-MarkdownStyleSheet buildMarkdownStyleSheet(ThemeData theme) {
+///
+/// [fontScale] is the reader's text size setting. It only changes styles, so
+/// applying it never needs the document to be parsed again.
+MarkdownStyleSheet buildMarkdownStyleSheet(
+  ThemeData theme, {
+  double fontScale = 1,
+}) {
   final colors = theme.colorScheme;
+  final size = theme.textTheme.bodyLarge!.fontSize! * fontScale;
   final body = theme.textTheme.bodyLarge!.copyWith(
     color: colors.onSurface,
+    fontSize: size,
     height: 1.5,
   );
-  final size = body.fontSize!;
   TextStyle heading(double factor) => body.copyWith(
     fontSize: size * factor,
     fontWeight: FontWeight.w700,

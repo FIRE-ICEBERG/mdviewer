@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/security/link_policy.dart';
+import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
@@ -19,7 +20,6 @@ class DocumentView extends ConsumerWidget {
   const new({
     required this.source,
     required this.document,
-    required this.allowRemoteImages,
     this.controller,
     super.key,
   });
@@ -28,7 +28,6 @@ class DocumentView extends ConsumerWidget {
   /// directory, and search results are looked up by it.
   final DocumentSource source;
   final ParsedDocument document;
-  final bool allowRemoteImages;
 
   /// Jumps the view to a block, for the table of contents and search.
   final BlockListController? controller;
@@ -56,7 +55,18 @@ class DocumentView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final styleSheet = buildMarkdownStyleSheet(Theme.of(context));
+    // Each setting is watched on its own, so changing the theme does not
+    // rebuild the document.
+    final fontScale = ref.watch(
+      settingsProvider.select((settings) => settings.fontScale),
+    );
+    final allowRemoteImages = ref.watch(
+      settingsProvider.select((settings) => settings.allowRemoteImages),
+    );
+    final styleSheet = buildMarkdownStyleSheet(
+      Theme.of(context),
+      fontScale: fontScale,
+    );
     final baseDir = p.dirname(source.path);
     final blocks = document.blocks;
     final list = SelectionArea(

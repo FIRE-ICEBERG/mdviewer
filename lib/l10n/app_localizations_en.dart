@@ -85,4 +85,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String searchPosition(int current, int total) {
     return 'Match $current of $total';
   }
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get settingsTextSize => 'Text size';
+
+  @override
+  String get settingsRemoteImages => 'Load remote images';
+
+  @override
+  String get settingsRemoteImagesHint =>
+      'Loading an image from the internet tells its server that you opened the document.';
+
+  @override
+  String get removeRecent => 'Remove from recent files';
 }

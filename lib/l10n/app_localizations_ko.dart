@@ -84,4 +84,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String searchPosition(int current, int total) {
     return '결과 $total개 중 $current번째';
   }
+
+  @override
+  String get settings => '설정';
+
+  @override
+  String get settingsTheme => '테마';
+
+  @override
+  String get themeSystem => '시스템';
+
+  @override
+  String get themeLight => '라이트';
+
+  @override
+  String get themeDark => '다크';
+
+  @override
+  String get settingsTextSize => '글꼴 크기';
+
+  @override
+  String get settingsRemoteImages => '원격 이미지 불러오기';
+
+  @override
+  String get settingsRemoteImagesHint =>
+      '인터넷의 이미지를 불러오면 해당 서버가 이 문서를 열었다는 사실을 알 수 있습니다.';
+
+  @override
+  String get removeRecent => '최근 파일에서 삭제';
 }

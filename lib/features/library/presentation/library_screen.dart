@@ -1,43 +1,149 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
+import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
+import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
-/// Home screen: entry point for opening files and browsing recent ones.
+/// Home screen: open a file, or reopen a recent one.
 class LibraryScreen extends ConsumerWidget {
   const new({super.key});
 
-  Future<void> _openFile(BuildContext context, WidgetRef ref) async {
+  Future<void> _pickAndOpen(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
+    final picker = ref.read(documentPickerProvider);
     final DocumentSource? source;
     try {
-      source = await ref.read(documentPickerProvider)();
+      source = await picker.pick();
     } on PlatformException {
       messenger.showSnackBar(SnackBar(content: Text(l10n.errorPickerFailed)));
       return;
     }
     if (source == null) return;
-    final picked = source;
-    await navigator.push(
-      MaterialPageRoute<void>(builder: (_) => ViewerScreen(source: picked)),
+    await importAndOpen(ref, navigator, source);
+    await picker.clearTemporaryFiles();
+  }
+
+  /// Copies [source] into app storage, then shows the stored copy, or the
+  /// reason the file could not be imported.
+  static Future<void> importAndOpen(
+    WidgetRef ref,
+    NavigatorState navigator,
+    DocumentSource source,
+  ) async {
+    final result = await ref.read(recentsProvider.notifier).importFile(source);
+    final screen = switch (result) {
+      Ok(:final value) => ViewerScreen(
+        source: (
+          path: ref.read(recentsRepositoryProvider).pathOf(value),
+          name: value.name,
+        ),
+      ),
+      Err(:final failure) => DocumentFailureScreen(
+        name: source.name,
+        failure: failure,
+      ),
+    };
+    navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  void _openRecent(BuildContext context, WidgetRef ref, RecentFile file) {
+    final path = ref.read(recentsRepositoryProvider).pathOf(file);
+    unawaited(ref.read(recentsProvider.notifier).touch(file));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ViewerScreen(source: (path: path, name: file.name)),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final recents = ref.watch(recentsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
-      body: Center(child: Text(l10n.libraryEmpty)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.settings,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: switch (recents) {
+        AsyncData(:final value) when value.isNotEmpty => ListView.builder(
+          // Leaves room for the floating button below the last row.
+          padding: const EdgeInsets.only(bottom: 96),
+          itemCount: value.length,
+          itemBuilder: (context, index) {
+            final file = value[index];
+            return _RecentTile(
+              file: file,
+              onOpen: () => _openRecent(context, ref, file),
+              onRemove: () => ref.read(recentsProvider.notifier).remove(file),
+            );
+          },
+        ),
+        AsyncLoading() => const Center(child: CircularProgressIndicator()),
+        _ => Center(child: Text(l10n.libraryEmpty)),
+      },
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openFile(context, ref),
+        onPressed: () => _pickAndOpen(context, ref),
         icon: const Icon(Icons.folder_open),
         label: Text(l10n.openFile),
+      ),
+    );
+  }
+}
+
+class _RecentTile extends StatelessWidget {
+  const new({required this.file, required this.onOpen, required this.onRemove});
+
+  final RecentFile file;
+  final VoidCallback onOpen;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final date = MaterialLocalizations.of(context)
+        .formatShortDate(file.openedAt.toLocal());
+    return Dismissible(
+      key: ValueKey(file.id),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => onRemove(),
+      background: ColoredBox(
+        color: colors.errorContainer,
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Icon(
+              Icons.delete_outline,
+              color: colors.onErrorContainer,
+              semanticLabel: AppLocalizations.of(context).removeRecent,
+            ),
+          ),
+        ),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.description_outlined),
+        title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('$date · ${formatFileSize(file.sizeBytes)}'),
+        onTap: onOpen,
       ),
     );
   }
