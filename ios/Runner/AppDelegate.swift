@@ -30,7 +30,7 @@ import UIKit
 final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate,
   FlutterStreamHandler
 {
-  private static let channel = "com.example.mdviewer/incoming_files"
+  private static let channel = "xyz.agle.mdviewer/incoming_files"
 
   /// Keep in sync with `maxDocumentBytes` in document_loader.dart.
   private static let maxBytes = 10 * 1024 * 1024
@@ -234,7 +234,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
 /// never race a render. Results are posted back on the main thread, as the
 /// channel requires.
 final class PdfPlugin: NSObject, FlutterPlugin {
-  private static let channel = "com.example.mdviewer/pdf"
+  private static let channel = "xyz.agle.mdviewer/pdf"
 
   /// Keep in sync with `maxRenderWidth` in pdf_viewer_screen.dart.
   private static let maxRenderWidth = 2048
@@ -244,7 +244,7 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// PdfChannel.kt.
   private static let maxRenderHeight: CGFloat = 4096
 
-  private let queue = DispatchQueue(label: "com.example.mdviewer/pdf")
+  private let queue = DispatchQueue(label: "xyz.agle.mdviewer/pdf")
 
   /// Open documents by the id Dart holds. Touched only on [queue].
   private var documents: [Int: PDFDocument] = [:]

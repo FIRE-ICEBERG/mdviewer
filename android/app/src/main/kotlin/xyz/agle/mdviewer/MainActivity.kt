@@ -1,4 +1,4 @@
-package com.example.mdviewer
+package xyz.agle.mdviewer
 
 import android.content.ContentResolver
 import android.content.Intent
@@ -244,7 +244,7 @@ class MainActivity : FlutterActivity() {
     private fun unreadable(name: String) = mapOf("name" to name, "unreadable" to true)
 
     private companion object {
-        const val CHANNEL = "com.example.mdviewer/incoming_files"
+        const val CHANNEL = "xyz.agle.mdviewer/incoming_files"
 
         /** Keep in sync with `maxDocumentBytes` in document_loader.dart. */
         const val MAX_BYTES = 10L * 1024 * 1024

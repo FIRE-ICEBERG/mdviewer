@@ -1,4 +1,4 @@
-package com.example.mdviewer
+package xyz.agle.mdviewer
 
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -161,7 +161,7 @@ class PdfChannel : MethodChannel.MethodCallHandler {
     }
 
     private companion object {
-        const val CHANNEL = "com.example.mdviewer/pdf"
+        const val CHANNEL = "xyz.agle.mdviewer/pdf"
 
         /** Keep in sync with `maxRenderWidth` in pdf_viewer_screen.dart. */
         const val MAX_RENDER_WIDTH = 2048
