@@ -49,3 +49,6 @@ app.*.map.json
 
 # Local agent workspace
 .superpowers/
+
+# Local design previews
+/output/
