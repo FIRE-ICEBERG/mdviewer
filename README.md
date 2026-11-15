@@ -38,8 +38,8 @@ flutter build appbundle --release            # for Google Play
 flutter build ios --release                  # needs a signing team in Xcode
 ```
 
-The bundle ID is the placeholder `com.example.mdviewer`. Change it, and set
-up signing, before distributing.
+The bundle ID is `xyz.agle.mdviewer`.
+Set up signing before distributing.
 
 ## Develop
 
@@ -100,13 +100,13 @@ adb shell am start -a android.intent.action.VIEW -t text/markdown \
 
 # shared text
 adb shell am start -a android.intent.action.SEND -t text/plain \
-    --es android.intent.extra.TEXT 'Some **shared** text' -n com.example.mdviewer/.MainActivity
+    --es android.intent.extra.TEXT 'Some **shared** text' -n xyz.agle.mdviewer/.MainActivity
 ```
 
 iOS simulator, by placing a file where iOS itself would put it:
 
 ```sh
-DATA=$(xcrun simctl get_app_container booted com.example.mdviewer data)
+DATA=$(xcrun simctl get_app_container booted xyz.agle.mdviewer data)
 mkdir -p "$DATA/Documents/Inbox" && cp test/fixtures/gfm.md "$DATA/Documents/Inbox/"
 xcrun simctl openurl booted "file://$DATA/Documents/Inbox/gfm.md"
 ```

@@ -1,10 +1,10 @@
 # MD Viewer
 
-Flutter Markdown viewer for iOS and Android. Bundle ID `com.example.mdviewer`.
+Flutter Markdown viewer for iOS and Android. Bundle ID `xyz.agle.mdviewer`.
 Flutter 3.50 stable / Dart 3.14. Viewer only: no editing, sync, login, LaTeX,
 Mermaid, PDF export, ads or analytics. PDF *viewing* is in scope: pages render
 natively (PdfRenderer / PDFKit) as images over the channel
-`com.example.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
+`xyz.agle.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
 WebView, and the native-channel rules below apply to it too.
 
 ## Language
@@ -79,7 +79,7 @@ from the generated `AppLocalizations.localizationsDelegates`.
 `MainActivity.kt` (Android) and `IncomingFilesPlugin` in `AppDelegate.swift`
 (iOS) copy a handed-over document into the app cache and send Dart
 `{path, name}`, `{name, tooLargeBytes}` or `{name, unreadable}` over the
-channel `com.example.mdviewer/incoming_files`. `incoming_files.dart` decodes
+channel `xyz.agle.mdviewer/incoming_files`. `incoming_files.dart` decodes
 it. Rules for that native code:
 
 - Enforce the 10 MB limit on the bytes actually copied, not on a reported size.

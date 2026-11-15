@@ -9,7 +9,7 @@ import 'package:mdviewer/core/result.dart';
 /// Dart never parses PDF bytes. The native side opens the file with the
 /// renderer the OS ships (PdfRenderer / PDFKit) and rasterizes one page per
 /// call, on its own serial queue so a close can never race a render.
-const String pdfChannelName = 'com.example.mdviewer/pdf';
+const String pdfChannelName = 'xyz.agle.mdviewer/pdf';
 const MethodChannel _methods = MethodChannel(pdfChannelName);
 
 /// Size of one page in PDF points.

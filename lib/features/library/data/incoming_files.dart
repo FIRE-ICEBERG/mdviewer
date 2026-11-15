@@ -60,7 +60,7 @@ IncomingFile? parseIncomingFile(Object? payload) => switch (payload) {
 class IncomingFiles {
   const new();
 
-  static const String channelName = 'com.example.mdviewer/incoming_files';
+  static const String channelName = 'xyz.agle.mdviewer/incoming_files';
   static const _methods = MethodChannel(channelName);
   static const _events = EventChannel('$channelName/events');
 
