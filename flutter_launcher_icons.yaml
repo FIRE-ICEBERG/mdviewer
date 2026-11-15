@@ -1,0 +1,11 @@
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icons/app_icon.png
+  remove_alpha_ios: true
+  min_sdk_android: 24
+  adaptive_icon_background: assets/icons/adaptive_background.png
+  adaptive_icon_foreground: assets/icons/adaptive_foreground.png
+  # The foreground source already includes Android's safe-zone padding.
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: assets/icons/adaptive_monochrome.png
