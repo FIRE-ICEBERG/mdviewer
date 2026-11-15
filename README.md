@@ -54,6 +54,11 @@ flutter test       # expected: All tests passed
 Generated files (`*.g.dart`, `lib/l10n/app_localizations*.dart`) are
 committed, so a fresh checkout analyzes and tests without a generation step.
 
+The launcher icon sources and regeneration instructions are in
+[`assets/icons/README.md`](assets/icons/README.md). Run
+`dart run tool/generate_app_icons.dart` after updating those sources to refresh
+the iOS and Android icons.
+
 `CLAUDE.md` holds the architecture rules and conventions.
 
 ## Layout
