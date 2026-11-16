@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "MD Viewer",
+  "appTitle": "Folio",
   "libraryEmpty": "No recent files",
   "openFile": "Open file",
   "errorFileTooLarge": "This file is too large to open ({size} MB). The limit is {limit} MB.",

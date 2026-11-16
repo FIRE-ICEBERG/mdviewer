@@ -10,7 +10,7 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
-  String get appTitle => 'MD Viewer';
+  String get appTitle => 'Folio';
 
   @override
   String get libraryEmpty => '최근 파일이 없습니다';

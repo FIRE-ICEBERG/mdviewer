@@ -12,7 +12,7 @@ void main() {
   testWidgets('home screen shows the English empty state', (tester) async {
     await pumpRealApp(tester);
 
-    expect(find.text('MD Viewer'), findsOneWidget);
+    expect(find.text('Folio'), findsOneWidget);
     expect(find.text('No recent files'), findsOneWidget);
   });
 

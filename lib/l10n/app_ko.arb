@@ -1,6 +1,6 @@
 {
   "@@locale": "ko",
-  "appTitle": "MD Viewer",
+  "appTitle": "Folio",
   "libraryEmpty": "최근 파일이 없습니다",
   "openFile": "파일 열기",
   "errorFileTooLarge": "파일이 너무 커서 열 수 없습니다({size}MB). 최대 {limit}MB까지 열 수 있습니다.",
