@@ -27,7 +27,7 @@ MarkdownStyleSheet buildMarkdownStyleSheet(
   final body = theme.textTheme.bodyLarge!.copyWith(
     color: colors.onSurface,
     fontSize: size,
-    height: 1.5,
+    height: 1.7,
   );
   TextStyle heading(double factor) => body.copyWith(
     fontSize: size * factor,
@@ -67,7 +67,7 @@ MarkdownStyleSheet buildMarkdownStyleSheet(
     blockquote: body.copyWith(color: colors.onSurfaceVariant),
     img: body,
     checkbox: body.copyWith(color: colors.primary),
-    blockSpacing: 12,
+    blockSpacing: 18,
     listIndent: 24,
     listBullet: body,
     listBulletPadding: const EdgeInsets.only(right: 4),

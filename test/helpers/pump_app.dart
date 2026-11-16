@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/app.dart';
 import 'package:mdviewer/core/preferences.dart';
+import 'package:mdviewer/core/theme/app_theme.dart';
 import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/data/recents_repository.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
@@ -68,6 +69,8 @@ Future<void> pumpApp(
         overrides: overrides,
       ),
       child: MaterialApp(
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,

@@ -72,7 +72,7 @@ class DocumentView extends ConsumerWidget {
     final list = SelectionArea(
       child: BlockList(
         controller: controller,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),
         itemCount: blocks.length,
         itemBuilder: (context, index) => _BlockItem(
           source: source,
@@ -90,7 +90,18 @@ class DocumentView extends ConsumerWidget {
     // temporary migration utility, hence deprecated; remove it once the
     // package imports material_ui.
     // ignore: deprecated_member_use
-    return MaterialUiCompatibilityBridge(child: list);
+    return MaterialUiCompatibilityBridge(
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: list,
+          ),
+        ),
+      ),
+    );
   }
 }
 

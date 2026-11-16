@@ -24,15 +24,28 @@ class TocDrawer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  l10n.tableOfContents,
-                  style: theme.textTheme.titleMedium,
-                ),
+              padding: const EdgeInsets.fromLTRB(24, 16, 8, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.tableOfContents,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
             ),
+            const Divider(),
             Expanded(
               child: headings.isEmpty
                   ? Center(

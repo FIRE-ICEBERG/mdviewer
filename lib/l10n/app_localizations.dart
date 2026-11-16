@@ -319,6 +319,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from recent files'**
   String get removeRecent;
+
+  /// No description provided for @libraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reading space'**
+  String get libraryTitle;
+
+  /// No description provided for @librarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A little less noise. A little more reading.'**
+  String get librarySubtitle;
+
+  /// No description provided for @recentDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent documents'**
+  String get recentDocuments;
+
+  /// No description provided for @librarySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a document'**
+  String get librarySearch;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All files'**
+  String get filterAll;
+
+  /// No description provided for @filterMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown'**
+  String get filterMarkdown;
+
+  /// No description provided for @filterPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get filterPdf;
+
+  /// No description provided for @filterText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get filterText;
+
+  /// No description provided for @libraryEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your first document. Your recent reads will be waiting here.'**
+  String get libraryEmptyHint;
+
+  /// No description provided for @supportedFormats.
+  ///
+  /// In en, this message translates to:
+  /// **'MD · TXT · PDF  /  Up to 10 MB'**
+  String get supportedFormats;
+
+  /// No description provided for @libraryNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching documents'**
+  String get libraryNoResults;
+
+  /// No description provided for @libraryNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another name or choose a different file type.'**
+  String get libraryNoResultsHint;
+
+  /// No description provided for @libraryResetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get libraryResetFilters;
+
+  /// No description provided for @libraryLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent documents could not be loaded.'**
+  String get libraryLoadError;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retry;
+
+  /// No description provided for @settingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make yourself at home.'**
+  String get settingsSubtitle;
+
+  /// No description provided for @settingsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get settingsReading;
+
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacy;
+
+  /// No description provided for @readingPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Room to read.'**
+  String get readingPreviewTitle;
+
+  /// No description provided for @readingPreviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Good ideas deserve a quiet space. Settle in and enjoy the words in front of you.'**
+  String get readingPreviewBody;
+
+  /// No description provided for @readingPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PREVIEW'**
+  String get readingPreviewLabel;
+
+  /// No description provided for @viewerAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading settings'**
+  String get viewerAppearance;
 }
 
 class _AppLocalizationsDelegate

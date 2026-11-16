@@ -109,6 +109,8 @@ void main() {
       await openSettings(tester);
       expect(settings(tester).allowRemoteImages, isFalse);
 
+      await tester.ensureVisible(find.text('Load remote images'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Load remote images'));
       await tester.pump();
 
