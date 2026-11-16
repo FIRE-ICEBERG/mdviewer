@@ -71,6 +71,40 @@ void main() {
   }
 
   group('recent files', () {
+    testWidgets('search and format filters combine without changing recents', (
+      tester,
+    ) async {
+      await pumpLibrary(
+        tester,
+        recents: [
+          recentFile(3, name: 'Guide.md'),
+          recentFile(2, name: 'Guide.pdf'),
+          recentFile(1, name: 'Notes.txt'),
+        ],
+      );
+      await tester.enterText(find.byType(TextField), 'GUIDE');
+      await tester.pumpAndSettle();
+      expect(find.text('Guide.md'), findsOneWidget);
+      expect(find.text('Guide.pdf'), findsOneWidget);
+      expect(find.text('Notes.txt'), findsNothing);
+      await tester.tap(find.widgetWithText(FilterChip, 'PDF'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guide.md'), findsNothing);
+      expect(find.text('Guide.pdf'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'missing');
+      await tester.pumpAndSettle();
+      expect(find.text('No matching documents'), findsOneWidget);
+      await tester.ensureVisible(find.text('Reset filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guide.md'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(find.text('Notes.txt'), findsOneWidget);
+      expect(repository.deleted, isEmpty);
+    });
+
     testWidgets('an empty list says so', (tester) async {
       await pumpLibrary(tester);
 

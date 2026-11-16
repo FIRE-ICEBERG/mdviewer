@@ -101,7 +101,18 @@ class LibraryScreen extends ConsumerWidget {
     });
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.appTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.auto_stories_outlined,
+              color: Theme.of(context).colorScheme.primary,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Text(l10n.appTitle),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -112,34 +123,61 @@ class LibraryScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: switch (recents) {
-        AsyncData(:final value) when value.isNotEmpty => ListView.builder(
-          // Leaves room for the floating button below the last row.
-          padding: const EdgeInsets.only(bottom: 96),
-          itemCount: value.length,
-          itemBuilder: (context, index) {
-            final file = value[index];
-            return _RecentTile(
-              file: file,
-              onOpen: () => _openRecent(context, ref, file),
-              onRemove: () => ref.read(recentsProvider.notifier).remove(file),
-            );
-          },
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: switch (recents) {
+              AsyncData(:final value) => _LibraryBody(
+                files: value,
+                onOpen: (file) => _openRecent(context, ref, file),
+                onRemove: (file) =>
+                    ref.read(recentsProvider.notifier).remove(file),
+              ),
+              AsyncLoading() => const Center(
+                child: CircularProgressIndicator(),
+              ),
+              _ => _LibraryMessage(
+                icon: Icons.cloud_off_outlined,
+                title: l10n.libraryLoadError,
+                action: TextButton(
+                  onPressed: () => ref.invalidate(recentsProvider),
+                  child: Text(l10n.retry),
+                ),
+              ),
+            },
+          ),
         ),
-        AsyncLoading() => const Center(child: CircularProgressIndicator()),
-        _ => Center(child: Text(l10n.libraryEmpty)),
-      },
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _pickAndOpen(context, ref),
-        icon: const Icon(Icons.folder_open),
-        label: Text(l10n.openFile),
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 712),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => _pickAndOpen(context, ref),
+                icon: const Icon(Icons.add_rounded),
+                label: Text(l10n.openFile),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
 class _RecentTile extends StatelessWidget {
-  const new({required this.file, required this.onOpen, required this.onRemove});
+  const new({
+    required this.file,
+    required this.onOpen,
+    required this.onRemove,
+    super.key,
+  });
 
   final RecentFile file;
   final VoidCallback onOpen;
@@ -169,17 +207,275 @@ class _RecentTile extends StatelessWidget {
         ),
       ),
       child: ListTile(
-        leading: const Icon(Icons.description_outlined),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        leading: Container(
+          width: 44,
+          height: 52,
+          decoration: BoxDecoration(
+            color: isPdfDocumentName(file.name)
+                ? colors.tertiaryContainer
+                : colors.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            isPdfDocumentName(file.name)
+                ? Icons.picture_as_pdf_outlined
+                : Icons.article_outlined,
+            color: isPdfDocumentName(file.name)
+                ? colors.onTertiaryContainer
+                : colors.onPrimaryContainer,
+          ),
+        ),
         title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text('$date · ${formatFileSize(file.sizeBytes)}'),
         // Swiping is invisible to screen readers and hard to discover; the
         // button does the same.
         trailing: IconButton(
-          icon: const Icon(Icons.close),
+          icon: const Icon(Icons.close_rounded, size: 18),
           tooltip: AppLocalizations.of(context).removeRecent,
           onPressed: onRemove,
         ),
         onTap: onOpen,
+      ),
+    );
+  }
+}
+
+/// Search and filters are local to the library, never persisted to the index.
+class _LibraryBody extends StatefulWidget {
+  const new({
+    required this.files,
+    required this.onOpen,
+    required this.onRemove,
+  });
+
+  final List<RecentFile> files;
+  final ValueChanged<RecentFile> onOpen;
+  final ValueChanged<RecentFile> onRemove;
+
+  @override
+  State<_LibraryBody> createState() => _LibraryBodyState();
+}
+
+enum _FileKind { all, markdown, pdf, text }
+
+class _LibraryBodyState extends State<_LibraryBody> {
+  final _query = TextEditingController();
+  final _scroll = ScrollController();
+  _FileKind _kind = _FileKind.all;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _reset() => setState(() {
+    _query.clear();
+    _kind = _FileKind.all;
+    FocusScope.of(context).unfocus();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  });
+
+  bool _matches(RecentFile file) {
+    final name = file.name.toLowerCase();
+    return name.contains(_query.text.trim().toLowerCase()) &&
+        switch (_kind) {
+          _FileKind.all => true,
+          _FileKind.markdown =>
+            name.endsWith('.md') || name.endsWith('.markdown'),
+          _FileKind.pdf => isPdfDocumentName(name),
+          _FileKind.text => name.endsWith('.txt'),
+        };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final filtered = widget.files.where(_matches).toList();
+    final labels = {
+      _FileKind.all: l10n.filterAll,
+      _FileKind.markdown: l10n.filterMarkdown,
+      _FileKind.pdf: l10n.filterPdf,
+      _FileKind.text: l10n.filterText,
+    };
+    return CustomScrollView(
+      controller: _scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.libraryTitle, style: theme.textTheme.headlineMedium),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.librarySubtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (widget.files.isNotEmpty) ...[
+                  const SizedBox(height: 28),
+                  TextField(
+                    controller: _query,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: l10n.librarySearch,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _query.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: l10n.searchClose,
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(_query.clear),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final entry in labels.entries)
+                        FilterChip(
+                          label: Text(entry.value),
+                          selected: _kind == entry.key,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _kind = entry.key),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.recentDocuments,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${filtered.length}',
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (widget.files.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: _LibraryMessage(
+              icon: Icons.auto_stories_outlined,
+              title: l10n.libraryEmpty,
+              description: l10n.libraryEmptyHint,
+              action: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  l10n.supportedFormats,
+                  style: theme.textTheme.labelMedium,
+                ),
+              ),
+            ),
+          )
+        else if (filtered.isEmpty)
+          SliverToBoxAdapter(
+            child: _LibraryMessage(
+              icon: Icons.search_off_rounded,
+              title: l10n.libraryNoResults,
+              description: l10n.libraryNoResultsHint,
+              action: TextButton(
+                onPressed: _reset,
+                child: Text(l10n.libraryResetFilters),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+            sliver: SliverList.builder(
+              itemCount: filtered.length,
+              itemBuilder: (context, index) {
+                final file = filtered[index];
+                return _RecentTile(
+                  key: ValueKey(file.id),
+                  file: file,
+                  onOpen: () => widget.onOpen(file),
+                  onRemove: () => widget.onRemove(file),
+                );
+              },
+              findChildIndexCallback: (key) {
+                final index = filtered.indexWhere((f) => ValueKey(f.id) == key);
+                return index < 0 ? null : index;
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _LibraryMessage extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.title,
+    this.description,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? description;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(32),
+            ),
+            child: Icon(icon, size: 44, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+          if (description != null) ...[
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300),
+              child: Text(
+                description!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+          if (action != null) ...[const SizedBox(height: 16), action!],
+        ],
       ),
     );
   }

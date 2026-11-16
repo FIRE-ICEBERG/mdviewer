@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
@@ -108,7 +109,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                 ],
               )
             : AppBar(
-                title: Text(source.name),
+                title: Text(
+                  source.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 actions: [
                   if (document != null) ...[
                     IconButton(
@@ -123,6 +128,15 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                           _scaffoldKey.currentState?.openEndDrawer(),
                     ),
                   ],
+                  IconButton(
+                    icon: const Icon(Icons.text_fields_rounded),
+                    tooltip: l10n.viewerAppearance,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SettingsScreen(),
+                      ),
+                    ),
+                  ),
                 ],
               ),
         endDrawer: document == null

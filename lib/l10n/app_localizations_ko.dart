@@ -128,4 +128,71 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get removeRecent => '최근 파일에서 삭제';
+
+  @override
+  String get libraryTitle => '나만의 서재';
+
+  @override
+  String get librarySubtitle => '문서에 집중하는 가장 편안한 공간.';
+
+  @override
+  String get recentDocuments => '최근 문서';
+
+  @override
+  String get librarySearch => '문서 찾기';
+
+  @override
+  String get filterAll => '전체';
+
+  @override
+  String get filterMarkdown => '마크다운';
+
+  @override
+  String get filterPdf => 'PDF';
+
+  @override
+  String get filterText => '텍스트';
+
+  @override
+  String get libraryEmptyHint => '첫 문서를 열어보세요. 읽었던 문서는 이곳에서 다시 만날 수 있어요.';
+
+  @override
+  String get supportedFormats => 'MD · TXT · PDF  /  최대 10MB';
+
+  @override
+  String get libraryNoResults => '일치하는 문서가 없습니다';
+
+  @override
+  String get libraryNoResultsHint => '다른 이름으로 검색하거나 파일 형식을 바꿔보세요.';
+
+  @override
+  String get libraryResetFilters => '필터 초기화';
+
+  @override
+  String get libraryLoadError => '최근 문서를 불러오지 못했습니다.';
+
+  @override
+  String get retry => '다시 시도';
+
+  @override
+  String get settingsSubtitle => '나에게 편안한 읽기 환경을 만들어보세요.';
+
+  @override
+  String get settingsReading => '읽기';
+
+  @override
+  String get settingsPrivacy => '개인정보 보호';
+
+  @override
+  String get readingPreviewTitle => '읽는 즐거움, 온전히.';
+
+  @override
+  String get readingPreviewBody =>
+      '좋은 문장에는 여유로운 공간이 필요하죠. 편안한 크기로, 눈앞의 이야기에 집중해보세요.';
+
+  @override
+  String get readingPreviewLabel => '미리보기';
+
+  @override
+  String get viewerAppearance => '읽기 설정';
 }

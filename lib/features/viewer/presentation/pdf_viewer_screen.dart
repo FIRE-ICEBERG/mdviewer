@@ -76,8 +76,9 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       _ => null,
     };
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       appBar: AppBar(
-        title: Text(source.name),
+        title: Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           if (document != null)
             Tooltip(

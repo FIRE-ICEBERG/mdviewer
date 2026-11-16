@@ -130,4 +130,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeRecent => 'Remove from recent files';
+
+  @override
+  String get libraryTitle => 'Your reading space';
+
+  @override
+  String get librarySubtitle => 'A little less noise. A little more reading.';
+
+  @override
+  String get recentDocuments => 'Recent documents';
+
+  @override
+  String get librarySearch => 'Find a document';
+
+  @override
+  String get filterAll => 'All files';
+
+  @override
+  String get filterMarkdown => 'Markdown';
+
+  @override
+  String get filterPdf => 'PDF';
+
+  @override
+  String get filterText => 'Text';
+
+  @override
+  String get libraryEmptyHint =>
+      'Open your first document. Your recent reads will be waiting here.';
+
+  @override
+  String get supportedFormats => 'MD · TXT · PDF  /  Up to 10 MB';
+
+  @override
+  String get libraryNoResults => 'No matching documents';
+
+  @override
+  String get libraryNoResultsHint =>
+      'Try another name or choose a different file type.';
+
+  @override
+  String get libraryResetFilters => 'Reset filters';
+
+  @override
+  String get libraryLoadError => 'Recent documents could not be loaded.';
+
+  @override
+  String get retry => 'Try again';
+
+  @override
+  String get settingsSubtitle => 'Make yourself at home.';
+
+  @override
+  String get settingsReading => 'Reading';
+
+  @override
+  String get settingsPrivacy => 'Privacy';
+
+  @override
+  String get readingPreviewTitle => 'Room to read.';
+
+  @override
+  String get readingPreviewBody =>
+      'Good ideas deserve a quiet space. Settle in and enjoy the words in front of you.';
+
+  @override
+  String get readingPreviewLabel => 'PREVIEW';
+
+  @override
+  String get viewerAppearance => 'Reading settings';
 }
