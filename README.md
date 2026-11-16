@@ -16,11 +16,11 @@ editing, accounts, sync, ads or analytics.
 
 ## Requirements
 
-| Tool | Version |
-|---|---|
-| Flutter | 3.50 stable (Dart 3.14) |
-| Xcode | recent enough for an iOS 15 deployment target |
-| Android SDK | compile/target SDK 36, min SDK 24 |
+| Tool        | Version                                       |
+| ----------- | --------------------------------------------- |
+| Flutter     | 3.50 stable (Dart 3.14)                       |
+| Xcode       | recent enough for an iOS 15 deployment target |
+| Android SDK | compile/target SDK 36, min SDK 24             |
 
 ## Run
 
