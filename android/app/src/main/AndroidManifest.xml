@@ -5,7 +5,7 @@
          permission is needed. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="MD Viewer"
+        android:label="Folio"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <!-- singleTask: there is exactly one instance, so a document opened

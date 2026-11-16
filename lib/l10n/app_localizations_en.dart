@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'MD Viewer';
+  String get appTitle => 'Folio';
 
   @override
   String get libraryEmpty => 'No recent files';
