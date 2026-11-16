@@ -96,6 +96,36 @@ void main() {
     test('asks for no privacy-sensitive permission', () {
       expect(RegExp('NS[A-Za-z]+UsageDescription').hasMatch(plist), isFalse);
     });
+
+    test('declares exempt encryption so uploads skip export compliance', () {
+      expect(
+        plist,
+        matches(RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>')),
+      );
+    });
+  });
+
+  group('iOS privacy manifest', () {
+    final manifest = File('ios/Runner/PrivacyInfo.xcprivacy');
+
+    test('exists, declares no tracking, and is bundled with Runner', () {
+      final text = manifest.readAsStringSync();
+      expect(text, matches(RegExp(r'<key>NSPrivacyTracking</key>\s*<false/>')));
+      expect(text, contains('NSPrivacyAccessedAPICategoryUserDefaults'));
+      expect(
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
+        contains('PrivacyInfo.xcprivacy in Resources'),
+      );
+    });
+  });
+
+  group('Android release build', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+
+    test('signs release with an upload key from key.properties', () {
+      expect(gradle, contains('key.properties'));
+      expect(gradle, contains('signingConfigs.create("release")'));
+    });
   });
 
   group('dependencies', () {
