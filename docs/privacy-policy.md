@@ -42,7 +42,7 @@ Folio collects no data from anyone, children included.
 ## Changes and contact
 
 If this policy changes, the new version will be posted here with a new date.
-Questions: open an issue at https://github.com/FIRE-ICEBERG/mdviewer/issues.
+Questions: email fire@agle.xyz.
 
 ---
 
@@ -87,4 +87,4 @@ Folio는 아동을 포함한 누구의 데이터도 수집하지 않습니다.
 ## 변경 및 문의
 
 방침이 바뀌면 새 날짜와 함께 이곳에 게시합니다.
-문의: https://github.com/FIRE-ICEBERG/mdviewer/issues 에 이슈를 남겨 주세요.
+문의: fire@agle.xyz 로 이메일을 보내 주세요.
