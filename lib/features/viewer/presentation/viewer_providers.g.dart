@@ -8,7 +8,8 @@ part of 'viewer_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Loads and parses [source] off the main isolate.
+/// Loads and parses [source] off the main isolate. An HTML page is converted
+/// into the same model as Markdown.
 ///
 /// Auto-disposed: the parsed document is released when its viewer closes, and
 /// a parse still running then is stopped.
@@ -16,7 +17,8 @@ part of 'viewer_providers.dart';
 @ProviderFor(document)
 final documentProvider = DocumentFamily._();
 
-/// Loads and parses [source] off the main isolate.
+/// Loads and parses [source] off the main isolate. An HTML page is converted
+/// into the same model as Markdown.
 ///
 /// Auto-disposed: the parsed document is released when its viewer closes, and
 /// a parse still running then is stopped.
@@ -31,7 +33,8 @@ final class DocumentProvider
     with
         $FutureModifier<Result<ParsedDocument>>,
         $FutureProvider<Result<ParsedDocument>> {
-  /// Loads and parses [source] off the main isolate.
+  /// Loads and parses [source] off the main isolate. An HTML page is converted
+  /// into the same model as Markdown.
   ///
   /// Auto-disposed: the parsed document is released when its viewer closes, and
   /// a parse still running then is stopped.
@@ -79,9 +82,10 @@ final class DocumentProvider
   }
 }
 
-String _$documentHash() => r'7163144c089b8fce0966454b3d1a7d5855800dfb';
+String _$documentHash() => r'b8353ec521bca0f270752a600469d86da4cf7eaa';
 
-/// Loads and parses [source] off the main isolate.
+/// Loads and parses [source] off the main isolate. An HTML page is converted
+/// into the same model as Markdown.
 ///
 /// Auto-disposed: the parsed document is released when its viewer closes, and
 /// a parse still running then is stopped.
@@ -101,7 +105,8 @@ final class DocumentFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Loads and parses [source] off the main isolate.
+  /// Loads and parses [source] off the main isolate. An HTML page is converted
+  /// into the same model as Markdown.
   ///
   /// Auto-disposed: the parsed document is released when its viewer closes, and
   /// a parse still running then is stopped.

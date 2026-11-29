@@ -89,8 +89,8 @@ void main() {
 
     test('rejects an unsupported file type without copying', () async {
       final result = await repository.store((
-        path: source('a.html', 'x').path,
-        name: 'a.html',
+        path: source('a.docx', 'x').path,
+        name: 'a.docx',
       ));
 
       expect((result as Err<StoredFile>).failure, isA<UnsupportedFileType>());

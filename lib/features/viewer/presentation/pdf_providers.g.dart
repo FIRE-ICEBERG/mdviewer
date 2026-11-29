@@ -179,7 +179,7 @@ final class PdfPageProvider
   }
 }
 
-String _$pdfPageHash() => r'06eb06eda80c5e29d9c2fe6a03b0168ad4acc057';
+String _$pdfPageHash() => r'0518124dbea939b57c6289d1c9360d581030e888';
 
 /// PNG bytes of one rendered page.
 ///

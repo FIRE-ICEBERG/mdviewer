@@ -10,8 +10,9 @@ import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
 /// Largest file the viewer opens.
 const int maxDocumentBytes = 10 * 1024 * 1024;
 
-/// Extensions the Markdown pipeline parses.
-const supportedDocumentExtensions = ['md', 'markdown', 'txt'];
+/// Extensions the document pipeline parses: Markdown and plain text, plus
+/// HTML, which is converted into the same model.
+const supportedDocumentExtensions = ['md', 'markdown', 'txt', 'html', 'htm'];
 
 /// Everything the app can open: Markdown documents plus PDFs, which render
 /// natively as page images instead of going through the parser.
@@ -27,6 +28,10 @@ bool isSupportedDocumentName(String name) =>
 /// Whether [name] names a PDF.
 bool isPdfDocumentName(String name) => _hasExtension(name, const ['pdf']);
 
+/// Whether [name] names an HTML page.
+bool isHtmlDocumentName(String name) =>
+    _hasExtension(name, const ['html', 'htm']);
+
 /// Whether [name] has one of the [openableDocumentExtensions].
 bool isOpenableDocumentName(String name) =>
     _hasExtension(name, openableDocumentExtensions);
@@ -36,7 +41,9 @@ bool _hasExtension(String name, List<String> extensions) {
   return dot > 0 && extensions.contains(name.substring(dot + 1).toLowerCase());
 }
 
-/// Reads and parses the Markdown file at [path] on a background isolate.
+/// Reads and parses the file at [path] on a background isolate: as HTML when
+/// [html] is set, otherwise as Markdown. The caller decides from the file's
+/// name, because stored copies do not keep their original extension.
 ///
 /// Files larger than [maxBytes] are rejected before being read. Bytes that
 /// are not valid UTF-8 become U+FFFD instead of failing.
@@ -46,13 +53,14 @@ bool _hasExtension(String name, List<String> extensions) {
 /// fails with a [StateError].
 Future<Result<ParsedDocument>> loadDocument(
   String path, {
+  bool html = false,
   int maxBytes = maxDocumentBytes,
   Future<void>? cancel,
 }) async {
   final port = ReceivePort();
   final isolate = await Isolate.spawn(
     _loadAndExit,
-    (port.sendPort, path, maxBytes),
+    (port.sendPort, path, maxBytes, html),
     onError: port.sendPort,
     onExit: port.sendPort,
   );
@@ -69,12 +77,12 @@ Future<Result<ParsedDocument>> loadDocument(
   throw RemoteError('$error', '$stack');
 }
 
-void _loadAndExit((SendPort, String, int) request) {
-  final (reply, path, maxBytes) = request;
-  Isolate.exit(reply, _load(path, maxBytes));
+void _loadAndExit((SendPort, String, int, bool) request) {
+  final (reply, path, maxBytes, html) = request;
+  Isolate.exit(reply, _load(path, maxBytes, html: html));
 }
 
-Result<ParsedDocument> _load(String path, int maxBytes) {
+Result<ParsedDocument> _load(String path, int maxBytes, {required bool html}) {
   try {
     final file = File(path);
     final size = file.lengthSync();
@@ -86,7 +94,8 @@ Result<ParsedDocument> _load(String path, int maxBytes) {
     if (bytes.length > maxBytes) {
       return Err(FileTooLarge(sizeBytes: bytes.length, limitBytes: maxBytes));
     }
-    return Ok(parseMarkdown(utf8.decode(bytes, allowMalformed: true)));
+    final text = utf8.decode(bytes, allowMalformed: true);
+    return Ok(html ? parseHtml(text) : parseMarkdown(text));
   } on FileSystemException {
     return const Err(FileUnreadable());
   }

@@ -25,6 +25,14 @@ void main() {
     expect(doc.headings.first.text, 'Basic Document');
   });
 
+  test('converts an HTML file when asked to', () async {
+    final doc = expectOk(
+      await loadDocument('test/fixtures/basic.html', html: true),
+    );
+
+    expect(doc.headings.first.text, 'Basic HTML Page');
+  });
+
   group('size limit', () {
     test('is 10 MB', () => expect(maxDocumentBytes, 10 * 1024 * 1024));
 
@@ -134,13 +142,20 @@ void main() {
   });
 
   group('isSupportedDocumentName', () {
-    for (final name in ['a.md', 'A.MD', 'notes.markdown', 'read.me.txt']) {
+    for (final name in [
+      'a.md',
+      'A.MD',
+      'notes.markdown',
+      'read.me.txt',
+      'page.html',
+      'PAGE.HTM',
+    ]) {
       test(
         'accepts $name',
         () => expect(isSupportedDocumentName(name), isTrue),
       );
     }
-    for (final name in ['a.pdf', 'md', 'a.md.exe', 'a.html', '', '.md']) {
+    for (final name in ['a.pdf', 'md', 'a.md.exe', 'a.xhtml', '', '.md']) {
       test(
         'rejects "$name"',
         () => expect(isSupportedDocumentName(name), isFalse),
@@ -157,11 +172,20 @@ void main() {
     }
   });
 
+  group('isHtmlDocumentName', () {
+    for (final name in ['a.html', 'A.HTM', 'v1.2.html']) {
+      test('accepts $name', () => expect(isHtmlDocumentName(name), isTrue));
+    }
+    for (final name in ['a.md', 'html', 'a.html.txt', '', '.html']) {
+      test('rejects "$name"', () => expect(isHtmlDocumentName(name), isFalse));
+    }
+  });
+
   group('isOpenableDocumentName', () {
-    for (final name in ['a.md', 'notes.markdown', 'read.me.txt', 'a.pdf']) {
+    for (final name in ['a.md', 'read.me.txt', 'a.pdf', 'a.html']) {
       test('accepts $name', () => expect(isOpenableDocumentName(name), isTrue));
     }
-    for (final name in ['a.html', 'pdf', 'a.pdf.exe', '', '.pdf']) {
+    for (final name in ['a.docx', 'pdf', 'a.pdf.exe', '', '.pdf']) {
       test(
         'rejects "$name"',
         () => expect(isOpenableDocumentName(name), isFalse),

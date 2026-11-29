@@ -189,13 +189,13 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
     try? FileManager.default.removeItem(at: url)
   }
 
-  /// iOS only hands over types the app declared: Markdown, plain text and
-  /// PDF. A plain text file named "main.c" or "notes" is still one, so it
+  /// iOS only hands over types the app declared: Markdown, plain text, HTML
+  /// and PDF. A plain text file named "main.c" or "notes" is still one, so it
   /// gets an extension the viewer accepts. Never used as a path.
   private static func displayName(_ raw: String) -> String {
     let name = raw.isEmpty ? "document" : raw
     let ext = (name as NSString).pathExtension.lowercased()
-    return ["md", "markdown", "txt", "pdf"].contains(ext) ? name : name + ".txt"
+    return ["md", "markdown", "txt", "html", "htm", "pdf"].contains(ext) ? name : name + ".txt"
   }
 
   private static var inboxURL: URL? {
