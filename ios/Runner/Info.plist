@@ -28,7 +28,7 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Markdown or text document</string>
+			<string>Markdown, text or HTML document</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
@@ -37,6 +37,7 @@
 			<array>
 				<string>net.daringfireball.markdown</string>
 				<string>public.plain-text</string>
+				<string>public.html</string>
 			</array>
 		</dict>
 		<dict>

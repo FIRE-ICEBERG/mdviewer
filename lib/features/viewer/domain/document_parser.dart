@@ -1,4 +1,5 @@
 import 'package:markdown/markdown.dart' as md;
+import 'package:mdviewer/features/viewer/domain/html_converter.dart';
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
 import 'package:mdviewer/features/viewer/domain/search.dart';
 
@@ -27,12 +28,20 @@ const int maxParagraphChars = 2000;
 /// Parses Markdown [source] into the immutable document model.
 ///
 /// Pure and synchronous, so it can run on a background isolate.
-ParsedDocument parseMarkdown(String source) {
-  final nodes = md.Document(
+ParsedDocument parseMarkdown(String source) => _buildDocument(
+  md.Document(
     extensionSet: md.ExtensionSet.gitHubFlavored,
     encodeHtml: false,
-  ).parse(source);
+  ).parse(source),
+);
 
+/// Converts an HTML page into the immutable document model. See
+/// [htmlToNodes] for what is kept.
+///
+/// Pure and synchronous, so it can run on a background isolate.
+ParsedDocument parseHtml(String source) => _buildDocument(htmlToNodes(source));
+
+ParsedDocument _buildDocument(List<md.Node> nodes) {
   final blocks = <DocBlock>[];
   final headings = <DocHeading>[];
   for (final node in nodes) {

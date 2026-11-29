@@ -14,10 +14,12 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   /// Pumps [markdown] in a [DocumentView] and returns the list that records
-  /// every URI handed to the external link opener.
+  /// every URI handed to the external link opener. With [html], the source
+  /// is converted as an HTML page instead.
   Future<List<Uri>> pumpDocument(
     WidgetTester tester,
     String markdown, {
+    bool html = false,
     bool allowRemoteImages = false,
     Size surfaceSize = const Size(800, 2400),
   }) async {
@@ -27,7 +29,7 @@ void main() {
       Scaffold(
         body: DocumentView(
           source: (path: '/docs/doc.md', name: 'doc.md'),
-          document: parseMarkdown(markdown),
+          document: html ? parseHtml(markdown) : parseMarkdown(markdown),
         ),
       ),
       surfaceSize: surfaceSize,
@@ -186,6 +188,33 @@ void main() {
           reason: text,
         );
       }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an HTML page renders its table, list and code natively', (
+      tester,
+    ) async {
+      await pumpDocument(tester, fixture('basic.html'), html: true);
+
+      expect(find.byType(Table), findsOneWidget);
+      expect(find.byType(CodeBlockView), findsOneWidget);
+      for (final text in ['Basic HTML Page', 'Nested', 'wide']) {
+        expect(
+          find.textContaining(text, findRichText: true),
+          findsWidgets,
+          reason: text,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a hostile HTML page renders without scripts or crashes', (
+      tester,
+    ) async {
+      await pumpDocument(tester, fixture('malicious.html'), html: true);
+
+      expect(find.textContaining('alert', findRichText: true), findsNothing);
+      expect(find.textContaining('inner', findRichText: true), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

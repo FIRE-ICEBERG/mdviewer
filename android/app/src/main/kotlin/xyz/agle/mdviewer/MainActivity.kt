@@ -217,12 +217,13 @@ class MainActivity : FlutterActivity() {
     private fun displayName(raw: String, mimeType: String?): String {
         val clean = sanitize(raw)
         if (SUPPORTED_EXTENSIONS.any { clean.endsWith(".$it", ignoreCase = true) }) return clean
-        // The intent filter only lets Markdown and plain text through, so a
-        // name like "notes", "server.log" or "release v1.2" is still such a
-        // document; give it the extension that matches its type.
+        // The intent filter only lets Markdown, plain text, HTML and PDF
+        // through, so a name like "notes", "server.log" or "release v1.2" is
+        // still such a document; give it the extension that matches its type.
         return when (mimeType) {
             "text/markdown", "text/x-markdown" -> "$clean.md"
             "text/plain" -> "$clean.txt"
+            "text/html" -> "$clean.html"
             "application/pdf" -> "$clean.pdf"
             else -> clean
         }
@@ -249,6 +250,6 @@ class MainActivity : FlutterActivity() {
         /** Keep in sync with `maxDocumentBytes` in document_loader.dart. */
         const val MAX_BYTES = 10L * 1024 * 1024
 
-        val SUPPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "pdf")
+        val SUPPORTED_EXTENSIONS = listOf("md", "markdown", "txt", "html", "htm", "pdf")
     }
 }

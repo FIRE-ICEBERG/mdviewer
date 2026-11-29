@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mdviewer/features/viewer/data/document_loader.dart';
 
 /// Guards the security and scope decisions that live outside Dart code, so a
 /// later change to a manifest or a dependency cannot quietly undo them.
@@ -30,6 +31,13 @@ void main() {
     test('accepts PDFs for "open with" and the share sheet', () {
       expect(
         RegExp('android:mimeType="application/pdf"').allMatches(manifest),
+        hasLength(2),
+      );
+    });
+
+    test('accepts HTML for "open with" and the share sheet', () {
+      expect(
+        RegExp('android:mimeType="text/html"').allMatches(manifest),
         hasLength(2),
       );
     });
@@ -72,8 +80,9 @@ void main() {
   group('iOS Info.plist', () {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
 
-    test('registers Markdown, plain text and PDF documents', () {
+    test('registers Markdown, plain text, HTML and PDF documents', () {
       expect(plist, contains('CFBundleDocumentTypes'));
+      expect(plist, contains('public.html'));
       expect(plist, contains('net.daringfireball.markdown'));
       expect(plist, contains('public.plain-text'));
       expect(plist, contains('com.adobe.pdf'));
@@ -116,6 +125,28 @@ void main() {
         File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
         contains('PrivacyInfo.xcprivacy in Resources'),
       );
+    });
+  });
+
+  group('native extension lists', () {
+    const expected = ['md', 'markdown', 'txt', 'html', 'htm', 'pdf'];
+
+    test('match openableDocumentExtensions on Android', () {
+      final kotlin = File(
+        'android/app/src/main/kotlin/xyz/agle/mdviewer/MainActivity.kt',
+      ).readAsStringSync();
+
+      expect(openableDocumentExtensions, expected);
+      expect(
+        kotlin,
+        contains('SUPPORTED_EXTENSIONS = listOf("${expected.join('", "')}")'),
+      );
+    });
+
+    test('match openableDocumentExtensions on iOS', () {
+      final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+
+      expect(swift, contains('["${expected.join('", "')}"]'));
     });
   });
 

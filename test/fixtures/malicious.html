@@ -1,0 +1,13 @@
+<html>
+<head><script>alert('head')</script></head>
+<body onload="alert(1)">
+  <script>alert('body')</script>
+  <style>.secret { display: none }</style>
+  <noscript>noscript text</noscript>
+  <iframe src="https://evil.example"></iframe>
+  <form action="https://evil.example"><input value="typed"><button>Send</button></form>
+  <p style="color:red" onclick="steal()">Visible <a href="javascript:alert(1)" onmouseover="x()">bad link</a></p>
+  <p><img src="x.png" onerror="alert(1)"><img alt="no source"></p>
+  <table><tr><td><table><tr><td>inner</td></tr></table></td></tr></table>
+</body>
+</html>

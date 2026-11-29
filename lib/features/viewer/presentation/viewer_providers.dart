@@ -10,7 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 part 'viewer_providers.g.dart';
 
-/// Loads and parses [source] off the main isolate.
+/// Loads and parses [source] off the main isolate. An HTML page is converted
+/// into the same model as Markdown.
 ///
 /// Auto-disposed: the parsed document is released when its viewer closes, and
 /// a parse still running then is stopped.
@@ -21,7 +22,11 @@ Future<Result<ParsedDocument>> document(Ref ref, DocumentSource source) {
   }
   final cancel = Completer<void>();
   ref.onDispose(cancel.complete);
-  return loadDocument(source.path, cancel: cancel.future);
+  return loadDocument(
+    source.path,
+    html: isHtmlDocumentName(source.name),
+    cancel: cancel.future,
+  );
 }
 
 typedef LinkOpener = Future<bool> Function(Uri uri);
