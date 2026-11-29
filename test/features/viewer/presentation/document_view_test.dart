@@ -392,6 +392,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('an embedded data image in HTML decodes from memory', (
+      tester,
+    ) async {
+      await pumpDocument(
+        tester,
+        '<p><img alt="dot" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="></p>',
+        html: true,
+      );
+
+      final provider = tester.widget<Image>(find.byType(Image)).image;
+      expect(
+        provider,
+        isA<ResizeImage>().having(
+          (p) => p.imageProvider,
+          'imageProvider',
+          isA<MemoryImage>(),
+        ),
+      );
+    });
+
     testWidgets('a relative image resolves inside the document directory', (
       tester,
     ) async {
