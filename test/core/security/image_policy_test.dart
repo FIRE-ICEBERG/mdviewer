@@ -98,10 +98,40 @@ void main() {
     }
   });
 
+  group('inline data images', () {
+    const png =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+    test('decode in memory', () {
+      final decision = resolve(png);
+
+      expect(decision, isA<InlineImage>());
+      expect((decision as InlineImage).bytes.take(4), [0x89, 0x50, 0x4E, 0x47]);
+    });
+
+    test('with malformed base64 are blocked, not thrown', () {
+      // Uri.parse rejects this, so build it the way a lenient caller might.
+      final src = Uri(scheme: 'data', path: 'image/png;base64,not*base64');
+
+      expect(
+        resolveImage(src, baseDir: base, allowRemote: true),
+        isA<ImageBlocked>(),
+      );
+    });
+
+    test('need neither remote loading nor a document directory', () {
+      expect(
+        resolve(png, baseDir: null, allowRemote: false),
+        isA<InlineImage>(),
+      );
+    });
+  });
+
   group('unsupported sources are blocked:', () {
     for (final src in [
       'file:///etc/passwd',
-      'data:image/png;base64,AAAA',
+      'data:text/html,<script>alert(1)</script>',
+      'data:image/svg+xml,<svg></svg>',
       'content://provider/image',
       'javascript:alert(1)',
       'ftp://example.com/a.png',

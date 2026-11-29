@@ -65,6 +65,7 @@ from the generated `AppLocalizations.localizationsDelegates`.
 - Relative images: normalize the path and block anything outside the document
   directory.
 - Remote images: when the setting is off, no network request is made at all.
+- `data:` images: raster MIME types only, decoded in memory.
 - Files over 10 MB are rejected before being read.
 - Decode as UTF-8 with malformed bytes replaced; never crash on bad input.
 - No storage permissions. Android requests `INTERNET` only.

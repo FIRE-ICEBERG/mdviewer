@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/security/image_policy.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
-/// Renders a Markdown image according to an [ImageDecision].
+/// Renders a Markdown or HTML image according to an [ImageDecision].
 ///
 /// A blocked decision never creates an image provider, so no network request
 /// or file read can happen for it.
@@ -34,6 +34,12 @@ class MdImage extends StatelessWidget {
       ),
       LocalImage(:final path) => Image.file(
         File(path),
+        cacheWidth: cacheWidth,
+        semanticLabel: alt,
+        errorBuilder: failed,
+      ),
+      InlineImage(:final bytes) => Image.memory(
+        bytes,
         cacheWidth: cacheWidth,
         semanticLabel: alt,
         errorBuilder: failed,
