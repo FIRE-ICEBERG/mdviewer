@@ -27,7 +27,10 @@ class Settings extends _$Settings {
       AppSettings.minFontScale,
       AppSettings.maxFontScale,
     );
-    _apply(state.copyWith(fontScale: (clamped * 10).round() / 10));
+    final rounded = (clamped * 10).round() / 10;
+    // A pinch calls this every frame; only save actual steps.
+    if (rounded == state.fontScale) return;
+    _apply(state.copyWith(fontScale: rounded));
   }
 
   void setAllowRemoteImages({required bool allow}) =>
