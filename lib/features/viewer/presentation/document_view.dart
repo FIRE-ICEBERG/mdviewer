@@ -69,19 +69,21 @@ class DocumentView extends ConsumerWidget {
     );
     final baseDir = p.dirname(source.path);
     final blocks = document.blocks;
-    final list = SelectionArea(
-      child: BlockList(
-        controller: controller,
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),
-        itemCount: blocks.length,
-        itemBuilder: (context, index) => _BlockItem(
-          source: source,
-          index: index,
-          block: blocks[index],
-          styleSheet: styleSheet,
-          baseDir: baseDir,
-          allowRemoteImages: allowRemoteImages,
-          onTapLink: (href) => _openLink(context, ref, href),
+    final list = _PinchToResize(
+      child: SelectionArea(
+        child: BlockList(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),
+          itemCount: blocks.length,
+          itemBuilder: (context, index) => _BlockItem(
+            source: source,
+            index: index,
+            block: blocks[index],
+            styleSheet: styleSheet,
+            baseDir: baseDir,
+            allowRemoteImages: allowRemoteImages,
+            onTapLink: (href) => _openLink(context, ref, href),
+          ),
         ),
       ),
     );
@@ -103,6 +105,68 @@ class DocumentView extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Two-finger pinch changes the reader's text size, so the document reflows
+/// to the screen width instead of panning sideways.
+///
+/// Pointers are tracked raw, outside the gesture arena: a scale recognizer
+/// loses every pinch to the list's scroll drag and the selection drag, which
+/// claim each finger at touch slop. One-finger drags still scroll.
+// ponytail: the reading position is not anchored to the pinch focal point;
+// keep the block under the fingers in view if the jump bothers readers.
+class _PinchToResize extends ConsumerStatefulWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_PinchToResize> createState() => _PinchToResizeState();
+}
+
+class _PinchToResizeState extends ConsumerState<_PinchToResize> {
+  final Map<int, Offset> _pointers = {};
+  double? _startSpan;
+  double _startScale = 1;
+
+  double get _span {
+    final [a, b, ...] = _pointers.values.toList();
+    return (a - b).distance;
+  }
+
+  void _down(PointerDownEvent event) {
+    _pointers[event.pointer] = event.position;
+    if (_pointers.length == 2) {
+      _startSpan = _span;
+      _startScale = ref.read(settingsProvider).fontScale;
+    }
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (!_pointers.containsKey(event.pointer)) return;
+    _pointers[event.pointer] = event.position;
+    final startSpan = _startSpan;
+    if (startSpan == null || startSpan == 0 || _pointers.length < 2) return;
+    ref
+        .read(settingsProvider.notifier)
+        .setFontScale(_startScale * _span / startSpan);
+  }
+
+  void _up(PointerEvent event) {
+    _pointers.remove(event.pointer);
+    // Lifting one finger ends the pinch; the next two-finger touch starts a
+    // fresh one from the size reached.
+    if (_pointers.length < 2) _startSpan = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _down,
+    onPointerMove: _move,
+    onPointerUp: _up,
+    onPointerCancel: _up,
+    child: widget.child,
+  );
 }
 
 /// One block plus the spacing below it. Watches only its own slice of the

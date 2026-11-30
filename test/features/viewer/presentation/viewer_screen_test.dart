@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/features/settings/domain/app_settings.dart';
 import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
 import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
 import 'package:mdviewer/features/viewer/presentation/code_block_view.dart';
+import 'package:mdviewer/features/viewer/presentation/document_view.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 
@@ -159,6 +161,64 @@ void main() {
       await tester.pump();
 
       expect(fontSize(tester, 'Hello'), normal * 2);
+    });
+
+    double storedScale(WidgetTester tester) =>
+        containerOf(tester).read(settingsProvider).fontScale;
+
+    Future<void> pinch(WidgetTester tester, {required double by}) async {
+      final center = tester.getCenter(find.byType(DocumentView));
+      const half = Offset(40, 0);
+      final a = await tester.startGesture(center - half);
+      final b = await tester.startGesture(center + half);
+      await tester.pump();
+      // Several steps, so the gesture clears the scale slop before the
+      // final span is reached.
+      for (var step = 1; step <= 5; step++) {
+        final spread = half * (1 + (by - 1) * step / 5);
+        await a.moveTo(center - spread);
+        await b.moveTo(center + spread);
+        await tester.pump();
+      }
+      await a.up();
+      await b.up();
+      await tester.pump();
+    }
+
+    testWidgets('pinching out enlarges the text without re-parsing', (
+      tester,
+    ) async {
+      var loads = 0;
+      await pumpViewer(tester, () async {
+        loads++;
+        return Ok(parseMarkdown('Hello\n'));
+      });
+      final before = fontSize(tester, 'Hello')!;
+
+      await pinch(tester, by: 1.5);
+
+      expect(storedScale(tester), greaterThan(1));
+      expect(fontSize(tester, 'Hello'), greaterThan(before));
+      expect(loads, 1);
+    });
+
+    testWidgets('pinching in stops at the smallest text size', (tester) async {
+      await pumpViewer(tester, () async => Ok(parseMarkdown('Hello\n')));
+
+      await pinch(tester, by: 0.2);
+
+      expect(storedScale(tester), AppSettings.minFontScale);
+    });
+
+    testWidgets('a one-finger drag scrolls instead of resizing', (
+      tester,
+    ) async {
+      await pumpViewer(tester, () async => Ok(parseMarkdown('Hello\n')));
+
+      await tester.drag(find.byType(DocumentView), const Offset(0, -200));
+      await tester.pump();
+
+      expect(storedScale(tester), 1);
     });
 
     testWidgets('code blocks follow the text size too', (tester) async {
