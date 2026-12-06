@@ -1,0 +1,27 @@
+skip_docs
+default_platform(:android)
+
+platform :android do
+  desc "Build a signed AAB from pubspec's version and upload it to the internal track"
+  lane :internal do
+    # Without key.properties Gradle falls back to the debug key, which Play rejects.
+    UI.user_error!("android/key.properties is missing") unless File.exist?("../android/key.properties")
+    sh("cd .. && flutter build appbundle --release")
+    upload_to_play_store(
+      track: "internal",
+      aab: "build/app/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+
+  desc "Print the version codes live on each Play track"
+  lane :status do
+    %w[internal alpha beta production].each do |track|
+      codes = google_play_track_version_codes(track: track)
+      UI.message("#{track}: #{codes.empty? ? '-' : codes.join(', ')}")
+    end
+  end
+end

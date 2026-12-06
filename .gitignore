@@ -52,3 +52,6 @@ app.*.map.json
 
 # Local design previews
 /output/
+
+# fastlane run output
+/fastlane/report.xml

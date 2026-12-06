@@ -26,6 +26,19 @@ flutter test                                               # must all pass
 flutter run
 ```
 
+Android release (Play):
+
+```sh
+fastlane android status     # version codes on each Play track (read-only)
+fastlane android internal   # build signed AAB, upload to internal testing
+```
+
+Bump the build number in `pubspec.yaml` first; Play rejects a reused version
+code. Secrets stay outside git: `android/key.properties` (upload keystore
+`~/keys/mdviewer-upload.jks`) and the Play service-account key
+`~/keys/play-service-account.json` (override with `PLAY_JSON_KEY`). Store
+listing, screenshots and changelogs are edited in Play Console, not uploaded.
+
 Run format, analyze and test before every commit. Generated files (`*.g.dart`,
 `lib/l10n/app_localizations*.dart`) are committed.
 
