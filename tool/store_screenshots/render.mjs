@@ -54,6 +54,14 @@ for (const [device, spec] of Object.entries(devices)) {
     }
   }
 }
+// Play listing icon: 512x512 PNG from the app icon source (macOS sips).
+for (const locale of Object.keys(locales)) {
+  const out = `fastlane/metadata/android/${locales[locale].android}/images/icon.png`;
+  mkdirSync(dirname(join(root, out)), { recursive: true });
+  execFileSync('sips', ['-z', '512', '512', join(root, 'assets/icons/app_icon.png'), '--out', join(root, out)],
+    { stdio: 'ignore' });
+  console.log(out);
+}
 for (const locale of Object.keys(locales)) {
   shoot('feature.html', { tagline: tagline[locale] }, 1024, 500,
     `fastlane/metadata/android/${locales[locale].android}/images/featureGraphic.png`);
