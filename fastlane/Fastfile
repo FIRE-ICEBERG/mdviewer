@@ -1,0 +1,63 @@
+skip_docs
+default_platform(:android)
+
+platform :android do
+  desc "Build a signed AAB from pubspec's version and upload it to the internal track"
+  lane :internal do
+    # Without key.properties Gradle falls back to the debug key, which Play rejects.
+    UI.user_error!("android/key.properties is missing") unless File.exist?("../android/key.properties")
+    sh("cd .. && flutter build appbundle --release")
+    upload_to_play_store(
+      track: "internal",
+      aab: "build/app/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+
+  desc "Print the version codes live on each Play track"
+  lane :status do
+    %w[internal alpha beta production].each do |track|
+      codes = google_play_track_version_codes(track: track)
+      UI.message("#{track}: #{codes.empty? ? '-' : codes.join(', ')}")
+    end
+  end
+end
+
+# App Store Connect API key: ~/keys/AuthKey_<ASC_KEY_ID>.p8, IDs in the
+# git-ignored fastlane/.env (ASC_KEY_ID, ASC_ISSUER_ID).
+def asc_key
+  key_id = ENV["ASC_KEY_ID"] or UI.user_error!("Set ASC_KEY_ID in fastlane/.env")
+  issuer_id = ENV["ASC_ISSUER_ID"] or UI.user_error!("Set ASC_ISSUER_ID in fastlane/.env")
+  { key_id: key_id, issuer_id: issuer_id, path: File.expand_path("~/keys/AuthKey_#{key_id}.p8") }
+end
+
+platform :ios do
+  desc "Build a signed IPA from pubspec's version and upload it to TestFlight"
+  lane :beta do
+    key = asc_key
+    api_key = app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    sh("cd .. && flutter build ios --release --config-only")
+    # Automatic signing; the API key lets Xcode fetch the distribution cert and
+    # profile. gym adds these flags to the export step itself.
+    auth = "-allowProvisioningUpdates -authenticationKeyPath #{key[:path]} " \
+           "-authenticationKeyID #{key[:key_id]} -authenticationKeyIssuerID #{key[:issuer_id]}"
+    build_app(
+      workspace: "ios/Runner.xcworkspace",
+      scheme: "Runner",
+      export_method: "app-store",
+      output_directory: "build/ios/fastlane",
+      xcargs: auth,
+    )
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Print the latest TestFlight build number"
+  lane :status do
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    UI.message("TestFlight latest build: #{latest_testflight_build_number(app_identifier: 'xyz.agle.mdviewer')}")
+  end
+end
