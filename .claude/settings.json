@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(fastlane android status)",
+      "Bash(fastlane android internal)",
+      "Bash(fastlane android metadata)",
+      "Bash(fastlane ios status)",
+      "Bash(fastlane ios beta)",
+      "Bash(fastlane ios metadata)"
+    ]
+  },
+  "env": {
+    "FASTLANE_SKIP_UPDATE_CHECK": "1",
+    "FASTLANE_HIDE_CHANGELOG": "1"
+  }
+}

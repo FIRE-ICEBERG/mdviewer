@@ -17,6 +17,20 @@ platform :android do
     )
   end
 
+  desc "Upload store listing text, screenshots and feature graphic (no build)"
+  lane :metadata do
+    # supply attaches listing uploads to an existing release; the listing
+    # itself is app-wide, so any live version code works.
+    upload_to_play_store(
+      track: "internal",
+      version_code: google_play_track_version_codes(track: "internal").max,
+      metadata_path: "fastlane/metadata/android",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+    )
+  end
+
   desc "Print the version codes live on each Play track"
   lane :status do
     %w[internal alpha beta production].each do |track|
@@ -52,6 +66,22 @@ platform :ios do
       xcargs: auth,
     )
     upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Upload App Store listing text and screenshots (no build, no submission)"
+  lane :metadata do
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    upload_to_app_store(
+      app_identifier: "xyz.agle.mdviewer",
+      metadata_path: "fastlane/metadata/ios",
+      screenshots_path: "fastlane/screenshots/ios",
+      overwrite_screenshots: true,
+      skip_binary_upload: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true, # skip the interactive HTML preview
+    )
   end
 
   desc "Print the latest TestFlight build number"

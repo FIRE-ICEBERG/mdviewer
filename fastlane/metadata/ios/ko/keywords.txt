@@ -1,0 +1,1 @@
+마크다운,markdown,리더,문서,텍스트,txt,html,readme,노트,오프라인,깃허브,github,코드,파일,열기
