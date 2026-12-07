@@ -84,6 +84,27 @@ platform :ios do
     )
   end
 
+  desc "Point the editable App Store version at pubspec's version and attach that build (no submission)"
+  lane :attach_build do
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    # Without "+<build>" the lookup would match any build of the version.
+    match = File.read("../pubspec.yaml").match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/)
+    UI.user_error!("pubspec version must look like 1.2.0+4") unless match
+    name, number = match.captures
+    app = Spaceship::ConnectAPI::App.find("xyz.agle.mdviewer")
+    version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    UI.user_error!("No editable App Store version") unless version
+    # Find the build first so a missing build leaves the version untouched.
+    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: name, build_number: number,
+                                             processing_states: "VALID")
+                                        .find { |b| b.version == number && b.app_version == name }
+    UI.user_error!("Build #{name} (#{number}) not found on App Store Connect") unless build
+    version.update(attributes: { versionString: name }) unless version.version_string == name
+    version.select_build(build_id: build.id)
+    UI.success("App Store version #{name} now uses build #{number}")
+  end
+
   desc "Print the latest TestFlight build number"
   lane :status do
     key = asc_key

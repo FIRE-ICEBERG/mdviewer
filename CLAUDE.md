@@ -44,6 +44,7 @@ iOS release (TestFlight):
 ```sh
 fastlane ios status   # latest TestFlight build number (read-only)
 fastlane ios beta     # build signed IPA, upload to TestFlight
+fastlane ios attach_build   # App Store version = pubspec version, attach that build
 ```
 
 Auth is an App Store Connect API key with the Admin role (needed for cloud
