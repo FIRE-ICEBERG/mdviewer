@@ -39,6 +39,17 @@ code. Secrets stay outside git: `android/key.properties` (upload keystore
 `~/keys/play-service-account.json` (override with `PLAY_JSON_KEY`). Store
 listing, screenshots and changelogs are edited in Play Console, not uploaded.
 
+iOS release (TestFlight):
+
+```sh
+fastlane ios status   # latest TestFlight build number (read-only)
+fastlane ios beta     # build signed IPA, upload to TestFlight
+```
+
+Auth is an App Store Connect API key with the Admin role (needed for cloud
+signing): `~/keys/AuthKey_<ASC_KEY_ID>.p8`, with `ASC_KEY_ID` and
+`ASC_ISSUER_ID` in the git-ignored `fastlane/.env`. Signing stays automatic.
+
 Run format, analyze and test before every commit. Generated files (`*.g.dart`,
 `lib/l10n/app_localizations*.dart`) are committed.
 
