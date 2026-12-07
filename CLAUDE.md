@@ -50,6 +50,19 @@ Auth is an App Store Connect API key with the Admin role (needed for cloud
 signing): `~/keys/AuthKey_<ASC_KEY_ID>.p8`, with `ASC_KEY_ID` and
 `ASC_ISSUER_ID` in the git-ignored `fastlane/.env`. Signing stays automatic.
 
+Store listing (both stores, en + ko):
+
+```sh
+tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android
+node tool/store_screenshots/render.mjs     # framed store images (headless Chrome)
+fastlane ios metadata                      # App Store text + screenshots, no submit
+fastlane android metadata                  # Play text, screenshots, feature graphic
+```
+
+Listing text lives in `fastlane/metadata/{ios,android}/<locale>/` and is
+committed. Screenshot scenes come from `integration_test/screenshots_test.dart`;
+headlines are in `render.mjs`. Generated images are git-ignored.
+
 Run format, analyze and test before every commit. Generated files (`*.g.dart`,
 `lib/l10n/app_localizations*.dart`) are committed.
 

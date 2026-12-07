@@ -1,0 +1,1 @@
+markdown,reader,html,txt,readme,notes,docs,document,offline,github,gfm,code,text,file,open

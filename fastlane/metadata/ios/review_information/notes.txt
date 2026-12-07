@@ -1,0 +1,1 @@
+No account or sign-in is needed. Open any Markdown (.md), PDF, HTML or text file from the in-app "Open file" button, from the Files app via "Open in", or from the share sheet of another app. The app makes no network requests unless "Load remote images" is turned on in Settings.

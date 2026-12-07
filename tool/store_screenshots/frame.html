@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Store screenshot frame. render.mjs opens it with ?shot=&title=&w=&h=&dark= -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: var(--w); height: var(--h); overflow: hidden; }
+  body {
+    --paper: #FAF8F4; --ink: #292C28; --accent: #98472F;
+    background: var(--paper);
+    font-family: -apple-system, "SF Pro Display", "Apple SD Gothic Neo", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  body.dark { --paper: #1B1C1A; --ink: #EAE6DF; --accent: #F0AC91; }
+  .rule { width: calc(var(--w) * .08); height: calc(var(--w) * .008); background: var(--accent);
+          border-radius: 99px; margin-top: calc(var(--h) * .065); }
+  h1 { color: var(--ink); font-weight: 700; text-align: center; letter-spacing: -.02em;
+       font-size: calc(var(--w) * .075); line-height: 1.18; max-width: 86%;
+       margin-top: calc(var(--h) * .025); word-break: keep-all; white-space: pre-line; }
+  .device { margin-top: calc(var(--h) * .05); flex: 1; min-height: 0; width: 100%;
+            display: flex; justify-content: center; align-items: flex-start; }
+  .bezel { height: 100%; background: #111; padding: calc(var(--w) * .018);
+           border-radius: calc(var(--w) * .1) calc(var(--w) * .1) 0 0;
+           box-shadow: 0 calc(var(--w) * .02) calc(var(--w) * .08) rgba(0,0,0,.18); }
+  .bezel img { height: 100%; display: block; object-fit: cover; object-position: top;
+               border-radius: calc(var(--w) * .085) calc(var(--w) * .085) 0 0; }
+  body.dark .bezel { background: #45443F; }
+  body.tablet .bezel { border-radius: calc(var(--w) * .045) calc(var(--w) * .045) 0 0; padding: calc(var(--w) * .012); }
+  body.tablet .bezel img { border-radius: calc(var(--w) * .035) calc(var(--w) * .035) 0 0; }
+  body.tablet h1 { font-size: calc(var(--w) * .052); }
+</style>
+</head>
+<body>
+  <div class="rule"></div>
+  <h1 id="title"></h1>
+  <div class="device"><div class="bezel"><img id="shot"></div></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.style.setProperty('--w', q.get('w') + 'px');
+  document.documentElement.style.setProperty('--h', q.get('h') + 'px');
+  if (q.get('dark') === '1') document.body.classList.add('dark');
+  if (q.get('tablet') === '1') document.body.classList.add('tablet');
+  document.getElementById('title').textContent = q.get('title');
+  document.getElementById('shot').src = q.get('shot');
+</script>
+</body>
+</html>
