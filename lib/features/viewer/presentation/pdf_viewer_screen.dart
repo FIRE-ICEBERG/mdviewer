@@ -92,24 +92,31 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       context: context,
       builder: (context) {
         final material = MaterialLocalizations.of(context);
-        return AlertDialog(
-          title: Text(l10n.pdfGoToPage),
-          content: TextField(
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            onChanged: (value) => entered = value,
-            onSubmitted: (value) => Navigator.pop(context, int.tryParse(value)),
+        // The dialog is a route of its own, outside this screen's Actions.
+        // Given them again, menu commands reach the pages behind it instead
+        // of falling back to the Markdown text size.
+        return Actions(
+          actions: _actions,
+          child: AlertDialog(
+            title: Text(l10n.pdfGoToPage),
+            content: TextField(
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              onChanged: (value) => entered = value,
+              onSubmitted: (value) =>
+                  Navigator.pop(context, int.tryParse(value)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(material.cancelButtonLabel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, int.tryParse(entered)),
+                child: Text(material.okButtonLabel),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(material.cancelButtonLabel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, int.tryParse(entered)),
-              child: Text(material.okButtonLabel),
-            ),
-          ],
         );
       },
     );

@@ -214,6 +214,23 @@ void main() {
       expect(recorded.every((w) => w <= 2048), isTrue);
     });
 
+    testWidgets('⌘= in the go to page dialog zooms the pages behind it', (
+      tester,
+    ) async {
+      await pumpZoomable(tester);
+      final before = pagesWidth(tester);
+      await tester.tap(find.text('1 / 2'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // Unhandled, the menu would change the Markdown text size instead.
+      expect(sendToFocus(const ResizeIntent(SizeStep.larger)), isTrue);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(pagesWidth(tester), closeTo(before * 1.25, 0.01));
+    });
+
     testWidgets('⌘0 returns to fit width', (tester) async {
       await pumpZoomable(tester);
       final before = pagesWidth(tester);
