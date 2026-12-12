@@ -111,6 +111,29 @@ void main() {
     expect(find.bySemanticsLabel('Page 12 of 20'), findsWidgets);
   });
 
+  testWidgets('the counter follows scrolling', (tester) async {
+    await pumpPdf(tester, open: () async => Ok(document(20)));
+    await tester.pumpAndSettle();
+    ScrollPosition scroll() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(BlockList),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+
+    // Pages are about 1023 px apart (784 px wide plus gaps), and page 5
+    // fills 4090-5113: all of a 544 px viewport from 4500.
+    scroll().jumpTo(4500);
+    await tester.pumpAndSettle();
+    expect(find.text('5 / 20'), findsOneWidget);
+
+    scroll().jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 20'), findsOneWidget);
+  });
+
   testWidgets('an out-of-range page is clamped', (tester) async {
     await pumpPdf(tester, open: () async => Ok(document(3)));
     await tester.pumpAndSettle();

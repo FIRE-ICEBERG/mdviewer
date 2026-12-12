@@ -28,11 +28,9 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   final _listController = BlockListController();
   final _horizontal = ScrollController();
 
-  /// 1-based page shown in the app bar.
-  ///
-  /// ponytail: updated only by jumps, not by scrolling; wire it to the first
-  /// visible item if readers miss that.
-  int _page = 1;
+  /// 1-based page shown in the app bar: the page that takes up most of the
+  /// list. A notifier, so scrolling rebuilds the counter and not the pages.
+  final _page = ValueNotifier<int>(1);
 
   // Kept in a field: Actions notifies its dependents when the map changes.
   late final Map<Type, Action<Intent>> _actions = {
@@ -63,6 +61,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
 
   @override
   void dispose() {
+    _page.dispose();
     _horizontal.dispose();
     super.dispose();
   }
@@ -133,7 +132,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
     );
     if (page == null || !mounted) return;
     final target = page.clamp(1, pageCount);
-    setState(() => _page = target);
+    _page.value = target;
     _listController.jumpTo(target - 1);
   }
 
@@ -174,9 +173,12 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
               message: l10n.pdfGoToPage,
               child: TextButton(
                 onPressed: () => _askForPage(document.pageCount),
-                child: Text(
-                  '$_page / ${document.pageCount}',
-                  semanticsLabel: l10n.pdfPageLabel(_page, document.pageCount),
+                child: ValueListenableBuilder(
+                  valueListenable: _page,
+                  builder: (context, page, _) => Text(
+                    '$page / ${document.pageCount}',
+                    semanticsLabel: l10n.pdfPageLabel(page, document.pageCount),
+                  ),
                 ),
               ),
             ),
@@ -188,6 +190,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
           document: value,
           controller: _listController,
           horizontal: _horizontal,
+          onPageChanged: (index) => _page.value = index + 1,
         ),
         AsyncData(value: Err(:final failure)) => DocumentFailureView(failure),
         AsyncError() => const DocumentFailureView(FileUnreadable()),
@@ -203,12 +206,16 @@ class _PageList extends ConsumerWidget {
     required this.document,
     required this.controller,
     required this.horizontal,
+    required this.onPageChanged,
   });
 
   final DocumentSource source;
   final PdfDocument document;
   final BlockListController controller;
   final ScrollController horizontal;
+
+  /// Called with the 0-based page that takes up most of the list.
+  final ValueChanged<int> onPageChanged;
 
   /// Widest bitmap the native side is asked for, in pixels. Keeps the memory
   /// of a page at roughly one screenful even on very dense displays.
@@ -241,6 +248,7 @@ class _PageList extends ConsumerWidget {
                 child: BlockList(
                   itemCount: document.pageCount,
                   controller: controller,
+                  onCurrentItemChanged: onPageChanged,
                   // Gaps scale with the zoom like the pages, so the whole
                   // list scales and the zoom can keep the reading position.
                   padding: EdgeInsets.all(8 * zoom),
