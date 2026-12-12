@@ -239,6 +239,21 @@ void main() {
 
       expect(swift, contains('["${expected.join('", "')}"]'));
     });
+
+    test('match openableDocumentExtensions on macOS', () {
+      final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+
+      expect(swift, contains('["${expected.join('", "')}"]'));
+    });
+  });
+
+  group('macOS incoming files', () {
+    test('macOS size limit matches maxDocumentBytes', () {
+      final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+
+      expect(maxDocumentBytes, 10 * 1024 * 1024);
+      expect(swift, contains('maxBytes = 10 * 1024 * 1024'));
+    });
   });
 
   group('macOS PDF channel', () {

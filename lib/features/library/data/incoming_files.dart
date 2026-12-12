@@ -4,7 +4,9 @@ import 'package:mdviewer/features/viewer/data/document_loader.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
 
 /// A file another app asked this app to open ("Open with" or the share
-/// sheet).
+/// sheet). The native side is `MainActivity.kt` on Android and
+/// `IncomingFilesPlugin` in `AppDelegate.swift` on iOS
+/// (`ios/Runner/`) and macOS (`macos/Runner/`).
 ///
 /// Deliberately without value equality: handing over the same file twice is
 /// two separate requests.

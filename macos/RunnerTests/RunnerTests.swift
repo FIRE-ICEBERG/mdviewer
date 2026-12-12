@@ -31,4 +31,51 @@ struct RunnerTests {
     #expect(size?.width == 1)
   }
 
+  @Test func testDisplayNameKeepsAcceptedExtension() {
+    #expect(IncomingFilesPlugin.displayName("notes.MD") == "notes.MD")
+  }
+
+  @Test func testDisplayNameAppendsTxt() {
+    #expect(IncomingFilesPlugin.displayName("main.c") == "main.c.txt")
+    #expect(IncomingFilesPlugin.displayName("") == "document.txt")
+  }
+
+  @Test func testIsInsideComparesComponents() {
+    #expect(!IncomingFilesPlugin.isInside("/a/Inbox-evil/x", "/a/Inbox"))
+    #expect(IncomingFilesPlugin.isInside("/a/Inbox/x", "/a/Inbox"))
+  }
+
+  @Test func testRejectsFileInsideContainer() {
+    #expect(!IncomingFilesPlugin.isHandedOver(openedPath: "/c/Data/tmp/x", container: "/c"))
+    #expect(IncomingFilesPlugin.isHandedOver(openedPath: "/Users/u/x.md", container: "/c"))
+  }
+
+  @Test func testCopyStopsAtLimit() throws {
+    let (input, target, directory) = try Self.makeSource(bytes: 11)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let handle = try FileHandle(forReadingFrom: input)
+    defer { try? handle.close() }
+    let outcome = try IncomingFilesPlugin.copyLimited(from: handle, to: target, maxBytes: 10)
+    #expect(outcome == .tooLarge)
+    #expect(!FileManager.default.fileExists(atPath: target.path))
+  }
+
+  @Test func testCopyWithinLimit() throws {
+    let (input, target, directory) = try Self.makeSource(bytes: 10)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let handle = try FileHandle(forReadingFrom: input)
+    defer { try? handle.close() }
+    let outcome = try IncomingFilesPlugin.copyLimited(from: handle, to: target, maxBytes: 10)
+    #expect(outcome == .copied(bytes: 10))
+    #expect(try Data(contentsOf: target) == Data(contentsOf: input))
+  }
+
+  private static func makeSource(bytes: Int) throws -> (URL, URL, URL) {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("folio-test-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let input = directory.appendingPathComponent("in")
+    try Data(repeating: 0x61, count: bytes).write(to: input)
+    return (input, directory.appendingPathComponent("document"), directory)
+  }
 }

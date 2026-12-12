@@ -130,6 +130,8 @@ it. Rules for that native code:
 - Enforce the 10 MB limit on the bytes actually copied, not on a reported size.
 - Accept only what the system handed over: `content://` from another app on
   Android; the Documents/Inbox copy or a security-scoped URL on iOS.
+  `IncomingFilesPlugin` in `macos/Runner/AppDelegate.swift` accepts URLs from
+  `application(_:open:)` only, and rejects any file inside the app container.
 - Never use a name supplied by the sender as a path.
 - `MAX_BYTES` / `maxBytes` must match `maxDocumentBytes` in Dart.
 
