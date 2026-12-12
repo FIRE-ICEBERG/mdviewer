@@ -1,9 +1,15 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mdviewer/features/viewer/data/document_loader.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
+
+/// Whether the system picker on [platform] filters by extension.
+///
+/// iOS and macOS filter fine. Android has no stable MIME type for ".md", so
+/// a filter there greys out valid files.
+bool pickerFiltersByExtension(TargetPlatform platform) =>
+    platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
 
 /// The system file picker.
 ///
@@ -16,7 +22,7 @@ class DocumentPicker {
   Future<DocumentSource?> pick() async {
     // Android has no stable MIME type for ".md", so an extension filter greys
     // out valid files there. Offer everything; the name is checked on import.
-    final filter = Platform.isIOS;
+    final filter = pickerFiltersByExtension(defaultTargetPlatform);
     final file = await FilePicker.pickFile(
       type: filter ? FileType.custom : FileType.any,
       allowedExtensions: filter ? openableDocumentExtensions : null,
