@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +159,155 @@ void main() {
     });
   });
 
+  group('select all and copy', () {
+    final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
+    final longDocument = [for (var i = 0; i < 200; i++) 'para$i'].join('\n\n');
+
+    /// What the last Copy put on the clipboard.
+    String? copied;
+
+    setUp(() => copied = null);
+
+    void mockClipboard(WidgetTester tester) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied =
+                (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+    }
+
+    Future<void> pressMeta(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump();
+    }
+
+    /// Drags the mouse across the first [length] characters of the
+    /// paragraph that reads [text].
+    Future<void> mouseSelect(
+      WidgetTester tester,
+      String text,
+      int length,
+    ) async {
+      final paragraph = tester.allRenderObjects
+          .whereType<RenderParagraph>()
+          .firstWhere((paragraph) => paragraph.text.toPlainText() == text);
+      final box = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: length),
+          )
+          .single;
+      final middle = (box.top + box.bottom) / 2;
+      final gesture = await tester.startGesture(
+        paragraph.localToGlobal(Offset(box.left + 0.1, middle)),
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(paragraph.localToGlobal(Offset(box.right, middle)));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Select All then Copy work right after load', (tester) async {
+      mockClipboard(tester);
+      await pumpViewer(tester, 'alpha beta\n');
+      await tester.pumpAndSettle();
+
+      expect(
+        sendToFocus(const SelectAllTextIntent(SelectionChangedCause.keyboard)),
+        isTrue,
+      );
+      await tester.pump();
+      expect(sendToFocus(CopySelectionTextIntent.copy), isTrue);
+      await tester.pump();
+
+      expect(copied, 'alpha beta');
+    }, variant: macOS);
+
+    testWidgets('the menu copies the whole document, not what is built', (
+      tester,
+    ) async {
+      mockClipboard(tester);
+      await pumpViewer(tester, longDocument);
+      await tester.pumpAndSettle();
+      expect(find.text('para199'), findsNothing);
+
+      expect(
+        sendToFocus(const SelectAllTextIntent(SelectionChangedCause.keyboard)),
+        isTrue,
+      );
+      await tester.pump();
+      // Scrolling builds other blocks but does not change the intent.
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(3000);
+      await tester.pumpAndSettle();
+      expect(sendToFocus(CopySelectionTextIntent.copy), isTrue);
+      await tester.pump();
+
+      expect(copied, contains('para0\n'));
+      expect(copied, endsWith('para199'));
+    }, variant: macOS);
+
+    testWidgets('⌘A then ⌘C copies the whole document', (tester) async {
+      mockClipboard(tester);
+      await pumpViewer(tester, longDocument);
+      await tester.pumpAndSettle();
+
+      await pressMeta(tester, LogicalKeyboardKey.keyA);
+      await pressMeta(tester, LogicalKeyboardKey.keyC);
+
+      expect(copied, contains('para0\n'));
+      expect(copied, endsWith('para199'));
+    }, variant: macOS);
+
+    testWidgets('a mouse selection after select all copies just itself', (
+      tester,
+    ) async {
+      mockClipboard(tester);
+      await pumpViewer(tester, longDocument);
+      await tester.pumpAndSettle();
+      await pressMeta(tester, LogicalKeyboardKey.keyA);
+
+      await mouseSelect(tester, 'para1', 5);
+      await pressMeta(tester, LogicalKeyboardKey.keyC);
+      expect(copied, 'para1');
+
+      copied = null;
+      expect(sendToFocus(CopySelectionTextIntent.copy), isTrue);
+      await tester.pump();
+      expect(copied, 'para1');
+    }, variant: macOS);
+
+    testWidgets('Android keeps the selection area to itself', (tester) async {
+      mockClipboard(tester);
+      await pumpViewer(tester, longDocument);
+      await tester.pumpAndSettle();
+
+      expect(
+        sendToFocus(const SelectAllTextIntent(SelectionChangedCause.keyboard)),
+        isFalse,
+      );
+      expect(sendToFocus(CopySelectionTextIntent.copy), isFalse);
+      expect(copied, isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
+
   group('search', () {
     bool fieldFocused(WidgetTester tester) => tester
         .widget<EditableText>(find.byType(EditableText))
@@ -182,38 +332,6 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(fieldFocused(tester), isTrue);
-    });
-
-    testWidgets('Select All then Copy work right after load', (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied =
-                (call.arguments as Map<Object?, Object?>)['text'] as String?;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-      await pumpViewer(tester, 'alpha beta\n');
-      await tester.pumpAndSettle();
-
-      expect(
-        sendToFocus(const SelectAllTextIntent(SelectionChangedCause.keyboard)),
-        isTrue,
-      );
-      await tester.pump();
-      expect(sendToFocus(CopySelectionTextIntent.copy), isTrue);
-      await tester.pump();
-
-      expect(copied, contains('alpha beta'));
     });
 
     testWidgets('highlights matches only after the debounce', (tester) async {
