@@ -150,6 +150,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           ),
         );
       case IncomingRejected(:final name, :final failure):
+        // Latest wins: an import still running must not cover this screen.
+        _handOvers++;
         navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => DocumentFailureScreen(name: name, failure: failure),
@@ -159,6 +161,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   void _openRecent(RecentFile file) {
+    _handOvers++;
     final path = ref.read(recentsRepositoryProvider).pathOf(file);
     unawaited(ref.read(recentsProvider.notifier).touch(file));
     Navigator.of(context).push(
