@@ -120,13 +120,12 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
       // Open first, then judge what was actually opened. Checking the path
       // and opening it afterwards would leave a gap in which the path could
       // be swapped for a link to somewhere else.
-      let input = try FileHandle(forReadingFrom: url)
+      guard let opened = Self.openRegularFile(at: url) else { return unreadable }
+      let input = opened.handle
       defer { try? input.close() }
       var info = stat()
       guard fstat(input.fileDescriptor, &info) == 0,
-        (info.st_mode & S_IFMT) == S_IFREG,
-        let openedPath = Self.path(ofDescriptor: input.fileDescriptor),
-        isHandedOver(openedPath: openedPath, securityScoped: scoped)
+        isHandedOver(openedPath: opened.path, securityScoped: scoped)
       else {
         return unreadable
       }
@@ -159,6 +158,31 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleD
     } catch {
       return unreadable
     }
+  }
+
+  /// Opens [url] for reading if it is a regular file, and returns the handle
+  /// with the real path of what was opened (links resolved).
+  ///
+  /// Opened non-blocking, so a FIFO without a writer or a device node cannot
+  /// hang the app inside open() before its type is checked. Blocking reads
+  /// are restored for the copy afterwards.
+  static func openRegularFile(at url: URL) -> (handle: FileHandle, path: String)? {
+    let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+    if fd == -1 { return nil }
+    var info = stat()
+    guard fstat(fd, &info) == 0,
+      (info.st_mode & S_IFMT) == S_IFREG,
+      let openedPath = path(ofDescriptor: fd)
+    else {
+      close(fd)
+      return nil
+    }
+    let flags = fcntl(fd, F_GETFL)
+    if flags == -1 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) == -1 {
+      close(fd)
+      return nil
+    }
+    return (FileHandle(fileDescriptor: fd, closeOnDealloc: true), openedPath)
   }
 
   /// Whether the system really handed this file over: either its copy in
