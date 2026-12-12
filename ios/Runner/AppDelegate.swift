@@ -268,10 +268,11 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// PdfChannel.kt.
   private static let maxRenderHeight: CGFloat = 4096
 
-  /// Longest side of a region bitmap, in pixels; a larger one is scaled down
-  /// to fit. Keep in sync with `macos/Runner/AppDelegate.swift` and
+  /// Most pixels a region bitmap may hold, in any shape (4096 x 4096); a
+  /// larger one is scaled down to fit. Keep in sync with
+  /// `macos/Runner/AppDelegate.swift` and
   /// `lib/features/viewer/domain/pdf_detail.dart`.
-  static let maxRegionSide: CGFloat = 4096
+  static let maxRegionPixels: CGFloat = 4096 * 4096
 
   /// Widest whole page a region render may imply, in pixels. Keep in sync with
   /// `macos/Runner/AppDelegate.swift` and `lib/features/viewer/domain/pdf_detail.dart`.
@@ -424,20 +425,23 @@ final class PdfPlugin: NSObject, FlutterPlugin {
 
   /// The bitmap size in pixels for [region] (fractions of the page) of a page
   /// of [pageSize] points shown [pageWidth] pixels wide, or nil for an empty
-  /// page. [pageWidth] is clamped to `1...maxRegionPageWidth`. A side past
-  /// `maxRegionSide` scales both down so the larger is exactly that.
+  /// page. [pageWidth] is clamped to `1...maxRegionPageWidth`. A bitmap with
+  /// more than `maxRegionPixels` pixels scales both sides down by the same
+  /// factor, rounding down, so the product never passes the cap.
   static func regionRenderSize(pageSize: CGSize, pageWidth: Int, region: CGRect) -> CGSize? {
     guard pageSize.width > 0, pageSize.height > 0 else { return nil }
     let wide = CGFloat(min(max(pageWidth, 1), maxRegionPageWidth))
     let scale = wide / pageSize.width
     var w = (region.width * pageSize.width * scale).rounded(.up)
     var h = (region.height * pageSize.height * scale).rounded(.up)
-    let longest = max(w, h)
-    if longest > maxRegionSide {
-      let factor = maxRegionSide / longest
-      w = (w * factor).rounded(.down)
-      h = (h * factor).rounded(.down)
-      if w >= h { w = maxRegionSide } else { h = maxRegionSide }
+    if w * h > maxRegionPixels {
+      let factor = (maxRegionPixels / (w * h)).squareRoot()
+      w = max((w * factor).rounded(.down), 1)
+      h = max((h * factor).rounded(.down), 1)
+      // Guard against floating-point rounding at the boundary.
+      while w * h > maxRegionPixels {
+        if w >= h { w -= 1 } else { h -= 1 }
+      }
     }
     return CGSize(width: max(w, 1), height: max(h, 1))
   }

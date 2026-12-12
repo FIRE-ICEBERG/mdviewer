@@ -77,11 +77,32 @@ struct RunnerTests {
         == CGSize(width: 2000, height: 1000))
   }
 
-  @Test func testRegionRenderSizeScalesDownPastTheSideCap() {
+  @Test func testRegionRenderSizeScalesDownPastThePixelCap() {
+    // 16384 x 16384 is 16x the cap: both sides scale by 1/4.
     #expect(
       PdfPlugin.regionRenderSize(
         pageSize: CGSize(width: 1000, height: 1000), pageWidth: 16384,
         region: CGRect(x: 0, y: 0, width: 1, height: 1)) == CGSize(width: 4096, height: 4096))
+  }
+
+  @Test func testRegionRenderSizeKeepsA5KWindowSharp() {
+    // 5120 x 2880 = 14.7 million pixels, under the cap: no scaling, though
+    // one side is past 4096.
+    #expect(
+      PdfPlugin.regionRenderSize(
+        pageSize: CGSize(width: 1000, height: 562.5), pageWidth: 5120,
+        region: CGRect(x: 0, y: 0, width: 1, height: 1)) == CGSize(width: 5120, height: 2880))
+  }
+
+  @Test func testRegionRenderSizeKeepsTheAspectWhenScalingDown() throws {
+    // 8192 x 4096 = 33.5 million pixels: scale 1/sqrt(2), about 5792 x 2896.
+    let size = try #require(
+      PdfPlugin.regionRenderSize(
+        pageSize: CGSize(width: 1000, height: 500), pageWidth: 8192,
+        region: CGRect(x: 0, y: 0, width: 1, height: 1)))
+    #expect(size.width * size.height <= 4096 * 4096)
+    #expect(abs(size.width / size.height - 2) < 0.01)
+    #expect(size.width > 5700)
   }
 
   @Test func testRegionRenderSizeClampsThePageWidth() {
