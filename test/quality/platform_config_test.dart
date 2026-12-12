@@ -112,6 +112,42 @@ void main() {
         matches(RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>')),
       );
     });
+
+    test('declares English and Korean so system UI follows the app', () {
+      final localizations = RegExp(
+        r'<key>CFBundleLocalizations</key>\s*<array>(.*?)</array>',
+        dotAll: true,
+      ).firstMatch(plist);
+      expect(localizations, isNotNull);
+      final languages = RegExp('<string>([^<]+)</string>')
+          .allMatches(localizations!.group(1)!)
+          .map((m) => m.group(1))
+          .toSet();
+      expect(languages, {'en', 'ko'});
+    });
+  });
+
+  group('iOS localization bundle', () {
+    final pbxproj = File('ios/Runner.xcodeproj/project.pbxproj')
+        .readAsStringSync();
+
+    test('lists Korean as a known region', () {
+      final regions = RegExp(
+        r'knownRegions = \((.*?)\);',
+        dotAll: true,
+      ).firstMatch(pbxproj);
+      expect(regions, isNotNull);
+      expect(regions!.group(1), contains('ko,'));
+    });
+
+    test('bundles a Korean InfoPlist.strings so the binary carries ko', () {
+      expect(
+        File('ios/Runner/ko.lproj/InfoPlist.strings').existsSync(),
+        isTrue,
+      );
+      expect(pbxproj, contains('InfoPlist.strings in Resources'));
+      expect(pbxproj, contains('path = ko.lproj/InfoPlist.strings;'));
+    });
   });
 
   group('iOS privacy manifest', () {
