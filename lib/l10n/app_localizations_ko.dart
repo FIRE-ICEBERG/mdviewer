@@ -203,6 +203,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get menuOpen => '열기…';
 
   @override
+  String get menuEdit => '편집';
+
+  @override
+  String get menuCopy => '복사';
+
+  @override
+  String get menuSelectAll => '모두 선택';
+
+  @override
+  String get menuFind => '찾기…';
+
+  @override
   String get menuView => '보기';
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
@@ -157,6 +158,18 @@ void main() {
   });
 
   group('search', () {
+    testWidgets('Find opens the search field', (tester) async {
+      await pumpViewer(tester, 'cat\n');
+      expect(find.byType(TextField), findsNothing);
+
+      expect(sendToFocus(const FindIntent()), isTrue);
+      await tester.pump();
+
+      expect(find.byType(TextField), findsOneWidget);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.autofocus, isTrue);
+    });
+
     testWidgets('highlights matches only after the debounce', (tester) async {
       await pumpViewer(tester, 'cat and cat\n\ndog\n\ncat\n');
       await tester.tap(find.byTooltip('Search in document'));

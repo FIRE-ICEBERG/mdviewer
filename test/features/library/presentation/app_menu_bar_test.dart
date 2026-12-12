@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
 import 'package:mdviewer/features/settings/domain/app_settings.dart';
 import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
@@ -100,6 +101,103 @@ void main() {
     item.onSelected!();
     expect(_scale(tester), 1.0);
   }, variant: _macOS);
+
+  /// Pumps a menu bar over a focused [Actions] probe that records intents.
+  Future<List<Intent>> pumpProbe(WidgetTester tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.menu,
+      (_) async => null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.menu,
+        null,
+      ),
+    );
+    final received = <Intent>[];
+    await pumpApp(
+      tester,
+      AppMenuBar(
+        onOpen: () {},
+        child: Actions(
+          actions: {
+            CopySelectionTextIntent: CallbackAction<CopySelectionTextIntent>(
+              onInvoke: received.add,
+            ),
+            SelectAllTextIntent: CallbackAction<SelectAllTextIntent>(
+              onInvoke: received.add,
+            ),
+            FindIntent: CallbackAction<FindIntent>(onInvoke: received.add),
+          },
+          child: const Focus(autofocus: true, child: SizedBox()),
+        ),
+      ),
+    );
+    await tester.pump();
+    return received;
+  }
+
+  testWidgets('Edit menu has Copy ⌘C, Select All ⌘A and Find ⌘F', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(
+      _item(tester, 'Edit', 'Copy').shortcut,
+      const SingleActivator(LogicalKeyboardKey.keyC, meta: true),
+    );
+    expect(
+      _item(tester, 'Edit', 'Select All').shortcut,
+      const SingleActivator(LogicalKeyboardKey.keyA, meta: true),
+    );
+    expect(
+      _item(tester, 'Edit', 'Find…').shortcut,
+      const SingleActivator(LogicalKeyboardKey.keyF, meta: true),
+    );
+    final labels = _menus(tester).map((m) => m.label).toList();
+    expect(labels.indexOf('Edit'), labels.indexOf('File') + 1);
+    expect(labels.indexOf('View'), labels.indexOf('Edit') + 1);
+  }, variant: _macOS);
+
+  testWidgets('Copy sends CopySelectionTextIntent to the focused widget', (
+    tester,
+  ) async {
+    final received = await pumpProbe(tester);
+    _item(tester, 'Edit', 'Copy').onSelected!();
+    expect(received, [CopySelectionTextIntent.copy]);
+  }, variant: _macOS);
+
+  testWidgets('Select All sends SelectAllTextIntent', (tester) async {
+    final received = await pumpProbe(tester);
+    _item(tester, 'Edit', 'Select All').onSelected!();
+    expect(received.single, isA<SelectAllTextIntent>());
+  }, variant: _macOS);
+
+  testWidgets('Find sends FindIntent', (tester) async {
+    final received = await pumpProbe(tester);
+    _item(tester, 'Edit', 'Find…').onSelected!();
+    expect(received.single, isA<FindIntent>());
+  }, variant: _macOS);
+
+  testWidgets('commands with no focus do nothing', (tester) async {
+    await _pump(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    _item(tester, 'Edit', 'Copy').onSelected!();
+    _item(tester, 'Edit', 'Select All').onSelected!();
+    _item(tester, 'Edit', 'Find…').onSelected!();
+    expect(tester.takeException(), isNull);
+  }, variant: _macOS);
+
+  testWidgets(
+    'Larger Text falls back to the text size when no screen handles it',
+    (tester) async {
+      await _pump(tester);
+      expect(_scale(tester), 1.0);
+      _item(tester, 'View', 'Larger Text').onSelected!();
+      expect(_scale(tester), 1.1);
+    },
+    variant: _macOS,
+  );
 
   testWidgets('labels are localized', (tester) async {
     await _pump(tester, locale: const Locale('ko'));

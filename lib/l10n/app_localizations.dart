@@ -461,6 +461,30 @@ abstract class AppLocalizations {
   /// **'Open…'**
   String get menuOpen;
 
+  /// No description provided for @menuEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get menuEdit;
+
+  /// No description provided for @menuCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get menuCopy;
+
+  /// No description provided for @menuSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get menuSelectAll;
+
+  /// No description provided for @menuFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find…'**
+  String get menuFind;
+
   /// No description provided for @menuView.
   ///
   /// In en, this message translates to:

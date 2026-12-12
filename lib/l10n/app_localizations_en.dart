@@ -207,6 +207,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuOpen => 'Open…';
 
   @override
+  String get menuEdit => 'Edit';
+
+  @override
+  String get menuCopy => 'Copy';
+
+  @override
+  String get menuSelectAll => 'Select All';
+
+  @override
+  String get menuFind => 'Find…';
+
+  @override
   String get menuView => 'View';
 
   @override

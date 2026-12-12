@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
+import 'package:mdviewer/features/viewer/domain/parsed_document.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
 import 'package:mdviewer/features/viewer/presentation/document_view.dart';
@@ -68,6 +70,41 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       },
     );
 
+    // The menu bar sends commands to the primary focus. A pushed route's
+    // focus scope sits above this widget, so the Actions go above an
+    // autofocused Focus: the primary focus is then always below them.
+    return Actions(
+      actions: {
+        FindIntent: CallbackAction<FindIntent>(
+          onInvoke: (_) {
+            if (document != null) setState(() => _searching = true);
+            return null;
+          },
+        ),
+        CloseDocumentIntent: CallbackAction<CloseDocumentIntent>(
+          onInvoke: (_) {
+            if (_searching) {
+              _closeSearch();
+            } else {
+              Navigator.of(context).maybePop();
+            }
+            return null;
+          },
+        ),
+      },
+      child: Focus(
+        autofocus: true,
+        child: _buildScreen(l10n, source, document, loaded),
+      ),
+    );
+  }
+
+  Widget _buildScreen(
+    AppLocalizations l10n,
+    DocumentSource source,
+    ParsedDocument? document,
+    AsyncValue<Result<ParsedDocument>> loaded,
+  ) {
     return PopScope(
       // Back closes the search first, then leaves the screen.
       canPop: !_searching,
