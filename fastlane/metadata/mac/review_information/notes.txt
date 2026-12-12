@@ -1,0 +1,1 @@
+No account or sign-in is needed. The app is sandboxed. Open any Markdown (.md), PDF, HTML or text file with Cmd+O or the "Open file" button, with Open With in Finder, or by dropping the document on the Folio icon in the Dock. The app makes no network requests unless "Load remote images" is turned on in Settings.
