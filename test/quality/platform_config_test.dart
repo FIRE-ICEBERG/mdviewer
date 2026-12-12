@@ -128,6 +128,118 @@ void main() {
     });
   });
 
+  group('macOS', () {
+    Set<String> keysOf(String path) =>
+        RegExp('<key>([^<]+)</key>')
+            .allMatches(File(path).readAsStringSync())
+            .map((m) => m.group(1)!)
+            .toSet();
+
+    const release = {
+      'com.apple.security.app-sandbox',
+      'com.apple.security.files.user-selected.read-only',
+      'com.apple.security.network.client',
+    };
+
+    test('Release entitlements grant sandbox, picked-file reading and '
+        'outgoing network only', () {
+      expect(keysOf('macos/Runner/Release.entitlements'), release);
+    });
+
+    test('Debug entitlements add only what hot reload needs', () {
+      expect(keysOf('macos/Runner/DebugProfile.entitlements'), {
+        ...release,
+        'com.apple.security.cs.allow-jit',
+        'com.apple.security.network.server',
+      });
+    });
+
+    group('Info.plist', () {
+      final plist = File('macos/Runner/Info.plist').readAsStringSync();
+
+      test('registers Markdown, plain text, HTML and PDF as a viewer', () {
+        expect(plist, contains('CFBundleDocumentTypes'));
+        expect(plist, contains('net.daringfireball.markdown'));
+        expect(plist, contains('public.plain-text'));
+        expect(plist, contains('public.html'));
+        expect(plist, contains('com.adobe.pdf'));
+        expect(plist, contains('<string>Viewer</string>'));
+        expect(plist, contains('<string>Alternate</string>'));
+        expect(plist, contains('UTImportedTypeDeclarations'));
+      });
+
+      test('keeps ATS defaults, asks for no permission and declares exempt '
+          'encryption', () {
+        expect(plist, isNot(contains('NSAppTransportSecurity')));
+        expect(RegExp('NS[A-Za-z]+UsageDescription').hasMatch(plist), isFalse);
+        expect(
+          plist,
+          matches(
+            RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>'),
+          ),
+        );
+      });
+
+      test('declares English and Korean so the menu bar can be localized', () {
+        final languages = RegExp(
+          r'<key>CFBundleLocalizations</key>\s*<array>(.*?)</array>',
+          dotAll: true,
+        ).firstMatch(plist)?.group(1);
+        expect(languages, isNotNull);
+        expect(languages, contains('<string>en</string>'));
+        expect(languages, contains('<string>ko</string>'));
+      });
+
+      test('sets the Mac App Store category', () {
+        expect(
+          plist,
+          matches(
+            RegExp(
+              r'<key>LSApplicationCategoryType</key>\s*'
+              '<string>public.app-category.productivity</string>',
+            ),
+          ),
+        );
+      });
+    });
+
+    test('bundles a Korean main menu', () {
+      expect(
+        File('macos/Runner/ko.lproj/MainMenu.strings').existsSync(),
+        isTrue,
+      );
+      final project = File('macos/Runner.xcodeproj/project.pbxproj')
+          .readAsStringSync();
+      expect(project, contains('ko.lproj/MainMenu.strings'));
+      expect(project, matches(RegExp(r'knownRegions = \([^)]*\bko,')));
+    });
+
+    test('targets macOS 12 under the shared bundle ID as Folio', () {
+      expect(
+        File('macos/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
+        contains('MACOSX_DEPLOYMENT_TARGET = 12.0;'),
+      );
+      final xcconfig = File('macos/Runner/Configs/AppInfo.xcconfig')
+          .readAsStringSync();
+      expect(
+        xcconfig,
+        contains('PRODUCT_BUNDLE_IDENTIFIER = xyz.agle.mdviewer'),
+      );
+      expect(xcconfig, contains('PRODUCT_NAME = Folio'));
+    });
+
+    test('privacy manifest declares no tracking and is bundled', () {
+      final text = File('macos/Runner/PrivacyInfo.xcprivacy')
+          .readAsStringSync();
+      expect(text, matches(RegExp(r'<key>NSPrivacyTracking</key>\s*<false/>')));
+      expect(text, contains('NSPrivacyAccessedAPICategoryUserDefaults'));
+      expect(
+        File('macos/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
+        contains('PrivacyInfo.xcprivacy in Resources'),
+      );
+    });
+  });
+
   group('native extension lists', () {
     const expected = ['md', 'markdown', 'txt', 'html', 'htm', 'pdf'];
 
@@ -147,6 +259,34 @@ void main() {
       final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
 
       expect(swift, contains('["${expected.join('", "')}"]'));
+    });
+
+    test('match openableDocumentExtensions on macOS', () {
+      final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+
+      expect(swift, contains('["${expected.join('", "')}"]'));
+    });
+  });
+
+  group('macOS incoming files', () {
+    test('macOS size limit matches maxDocumentBytes', () {
+      final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+
+      expect(maxDocumentBytes, 10 * 1024 * 1024);
+      expect(swift, contains('maxBytes = 10 * 1024 * 1024'));
+    });
+  });
+
+  group('macOS PDF channel', () {
+    test('macOS PDF limits match Dart', () {
+      final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+      final dart = File(
+        'lib/features/viewer/presentation/pdf_viewer_screen.dart',
+      ).readAsStringSync();
+
+      expect(dart, contains('static const int maxRenderWidth = 2048;'));
+      expect(swift, contains('maxRenderWidth = 2048'));
+      expect(swift, contains('maxRenderHeight: CGFloat = 4096'));
     });
   });
 

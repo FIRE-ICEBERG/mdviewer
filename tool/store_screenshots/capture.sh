@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Captures raw store screenshots for every device and locale into
 # build/screenshots/raw/<device>/<locale>_<scene>.png.
-# Usage: tool/store_screenshots/capture.sh [device ...]   (iphone ipad android)
+# Usage: tool/store_screenshots/capture.sh [device ...]   (iphone ipad android macos)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -32,6 +32,7 @@ device_id() {
       xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged \
         --batteryLevel 100 --cellularBars 4 --wifiBars 3
       echo "$id" ;;
+    macos) echo macos ;;
     *) echo "unknown device: $1" >&2; exit 1 ;;
   esac
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -108,7 +109,8 @@ class DocumentView extends ConsumerWidget {
 }
 
 /// Two-finger pinch changes the reader's text size, so the document reflows
-/// to the screen width instead of panning sideways.
+/// to the screen width instead of panning sideways. A trackpad pinch (macOS)
+/// does the same through pan-zoom events, which carry a cumulative scale.
 ///
 /// Pointers are tracked raw, outside the gesture arena: a scale recognizer
 /// loses every pinch to the list's scroll drag and the selection drag, which
@@ -159,8 +161,20 @@ class _PinchToResizeState extends ConsumerState<_PinchToResize> {
     if (_pointers.length < 2) _startSpan = null;
   }
 
+  void _panZoomStart(PointerPanZoomStartEvent event) {
+    _startScale = ref.read(settingsProvider).fontScale;
+  }
+
+  void _panZoomUpdate(PointerPanZoomUpdateEvent event) {
+    // A two-finger trackpad scroll reports scale 1; only a pinch resizes.
+    if (event.scale == 1) return;
+    ref.read(settingsProvider.notifier).setFontScale(_startScale * event.scale);
+  }
+
   @override
   Widget build(BuildContext context) => Listener(
+    onPointerPanZoomStart: _panZoomStart,
+    onPointerPanZoomUpdate: _panZoomUpdate,
     onPointerDown: _down,
     onPointerMove: _move,
     onPointerUp: _up,

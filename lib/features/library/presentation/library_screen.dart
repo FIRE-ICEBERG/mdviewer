@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
+import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
 import 'package:mdviewer/features/viewer/data/document_loader.dart';
@@ -16,25 +17,11 @@ import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
 /// Home screen: open a file, or reopen a recent one.
-class LibraryScreen extends ConsumerWidget {
+class LibraryScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
-  Future<void> _pickAndOpen(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final l10n = AppLocalizations.of(context);
-    final picker = ref.read(documentPickerProvider);
-    final DocumentSource? source;
-    try {
-      source = await picker.pick();
-    } on PlatformException {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.errorPickerFailed)));
-      return;
-    }
-    if (source == null) return;
-    await importAndOpen(ref, navigator, source);
-    await picker.clearTemporaryFiles();
-  }
+  @override
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
 
   /// Copies [source] into app storage, then shows the stored copy, or the
   /// reason the file could not be imported.
@@ -63,14 +50,50 @@ class LibraryScreen extends ConsumerWidget {
       isPdfDocumentName(source.name)
       ? PdfViewerScreen(source: source)
       : ViewerScreen(source: source);
+}
 
-  void _openIncoming(BuildContext context, WidgetRef ref, IncomingFile file) {
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  /// Whether the file picker is showing. The menu shortcut stays live while
+  /// the panel is open, and a second press must not queue another panel.
+  bool _picking = false;
+
+  Future<void> _pickAndOpen() async {
+    if (_picking) return;
+    _picking = true;
+    try {
+      await _pick();
+    } finally {
+      _picking = false;
+    }
+  }
+
+  Future<void> _pick() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final l10n = AppLocalizations.of(context);
+    final picker = ref.read(documentPickerProvider);
+    final DocumentSource? source;
+    try {
+      source = await picker.pick();
+    } on PlatformException {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.errorPickerFailed)));
+      return;
+    }
+    if (source == null) return;
+    // Like a hand-over, a pick replaces whatever is open (the menu shortcut
+    // works from inside a viewer).
+    navigator.popUntil((route) => route.isFirst);
+    await LibraryScreen.importAndOpen(ref, navigator, source);
+    await picker.clearTemporaryFiles();
+  }
+
+  void _openIncoming(IncomingFile file) {
     // A hand-over replaces whatever is open: back returns to the library, and
     // viewers left underneath do not keep their documents in memory.
     final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     switch (file) {
       case IncomingDocument(:final source):
-        unawaited(importAndOpen(ref, navigator, source));
+        unawaited(LibraryScreen.importAndOpen(ref, navigator, source));
       case IncomingRejected(:final name, :final failure):
         navigator.push(
           MaterialPageRoute<void>(
@@ -80,88 +103,91 @@ class LibraryScreen extends ConsumerWidget {
     }
   }
 
-  void _openRecent(BuildContext context, WidgetRef ref, RecentFile file) {
+  void _openRecent(RecentFile file) {
     final path = ref.read(recentsRepositoryProvider).pathOf(file);
     unawaited(ref.read(recentsProvider.notifier).touch(file));
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _viewerFor((path: path, name: file.name)),
+        builder: (_) => LibraryScreen._viewerFor((path: path, name: file.name)),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final recents = ref.watch(recentsProvider);
     // This screen is the root route, so it is always there to receive files
     // from "Open with" and the share sheet.
     ref.listen(incomingFileProvider, (_, next) {
-      if (next case AsyncData(:final value)) _openIncoming(context, ref, value);
+      if (next case AsyncData(:final value)) _openIncoming(value);
     });
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.auto_stories_outlined,
-              color: Theme.of(context).colorScheme.primary,
-              size: 22,
+    return AppMenuBar(
+      onOpen: _pickAndOpen,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.auto_stories_outlined,
+                color: Theme.of(context).colorScheme.primary,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Text(l10n.appTitle),
+            ],
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: l10n.settings,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              ),
             ),
-            const SizedBox(width: 10),
-            Text(l10n.appTitle),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l10n.settings,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: switch (recents) {
+                AsyncData(:final value) => _LibraryBody(
+                  files: value,
+                  onOpen: _openRecent,
+                  onRemove: (file) =>
+                      ref.read(recentsProvider.notifier).remove(file),
+                ),
+                AsyncLoading() => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+                _ => _LibraryMessage(
+                  icon: Icons.cloud_off_outlined,
+                  title: l10n.libraryLoadError,
+                  action: TextButton(
+                    onPressed: () => ref.invalidate(recentsProvider),
+                    child: Text(l10n.retry),
+                  ),
+                ),
+              },
             ),
           ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: switch (recents) {
-              AsyncData(:final value) => _LibraryBody(
-                files: value,
-                onOpen: (file) => _openRecent(context, ref, file),
-                onRemove: (file) =>
-                    ref.read(recentsProvider.notifier).remove(file),
-              ),
-              AsyncLoading() => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              _ => _LibraryMessage(
-                icon: Icons.cloud_off_outlined,
-                title: l10n.libraryLoadError,
-                action: TextButton(
-                  onPressed: () => ref.invalidate(recentsProvider),
-                  child: Text(l10n.retry),
-                ),
-              ),
-            },
-          ),
         ),
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 712),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => _pickAndOpen(context, ref),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l10n.openFile),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 712),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _pickAndOpen,
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(l10n.openFile),
+                ),
               ),
             ),
           ),

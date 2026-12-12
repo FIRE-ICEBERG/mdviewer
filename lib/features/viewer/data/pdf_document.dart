@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:mdviewer/core/result.dart';
 
 /// Channel to the native PDF renderer: `PdfChannel.kt` on Android and
-/// `PdfPlugin` in `AppDelegate.swift` on iOS.
+/// `PdfPlugin` in `AppDelegate.swift` on iOS and macOS.
 ///
 /// Dart never parses PDF bytes. The native side opens the file with the
 /// renderer the OS ships (PdfRenderer / PDFKit) and rasterizes one page per

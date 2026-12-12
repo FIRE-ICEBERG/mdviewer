@@ -25,6 +25,10 @@ const locales = { en: { ios: 'en-US', android: 'en-US' }, ko: { ios: 'ko', andro
 const devices = {
   iphone: { w: 1320, h: 2868, out: (l, n) => `fastlane/screenshots/ios/${locales[l].ios}/iphone_${n}.png` },
   ipad: { w: 2064, h: 2752, tablet: true, out: (l, n) => `fastlane/screenshots/ios/${locales[l].ios}/ipad_${n}.png` },
+  mac: {
+    w: 2880, h: 1800, desktop: true,
+    out: (l, n) => `fastlane/screenshots/mac/${locales[l].ios}/mac_${n}.png`,
+  },
   android: {
     w: 1080, h: 1920,
     out: (l, n) => `fastlane/metadata/android/${locales[l].android}/images/phoneScreenshots/${n}.png`,
@@ -45,11 +49,11 @@ function shoot(page, params, w, h, out) {
 for (const [device, spec] of Object.entries(devices)) {
   for (const locale of Object.keys(locales)) {
     for (const [scene, title] of Object.entries(scenes)) {
-      const raw = join(root, `build/screenshots/raw/${device}/${locale}_${scene}.png`);
+      const raw = join(root, `build/screenshots/raw/${device === 'mac' ? 'macos' : device}/${locale}_${scene}.png`);
       if (!existsSync(raw)) { console.warn(`missing ${raw}`); continue; }
       shoot('frame.html', {
         shot: pathToFileURL(raw).href, title: title[locale], w: spec.w, h: spec.h,
-        dark: scene === '6_dark' ? '1' : '0', tablet: spec.tablet ? '1' : '0',
+        dark: scene === '6_dark' ? '1' : '0', tablet: spec.tablet ? '1' : '0', desktop: spec.desktop ? '1' : '0',
       }, spec.w, spec.h, spec.out(locale, scene));
     }
   }

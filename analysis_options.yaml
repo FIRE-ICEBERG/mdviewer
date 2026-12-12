@@ -11,6 +11,7 @@ analyzer:
     - lib/l10n/app_localizations*.dart
     - android/**
     - ios/**
+    - macos/**
 
 plugins:
   riverpod_lint: ^3.2.0

@@ -58,5 +58,12 @@
   "readingPreviewTitle": "읽는 즐거움, 온전히.",
   "readingPreviewBody": "좋은 문장에는 여유로운 공간이 필요하죠. 편안한 크기로, 눈앞의 이야기에 집중해보세요.",
   "readingPreviewLabel": "미리보기",
-  "viewerAppearance": "읽기 설정"
+  "viewerAppearance": "읽기 설정",
+  "menuFile": "파일",
+  "menuOpen": "열기…",
+  "menuView": "보기",
+  "menuLargerText": "텍스트 크게",
+  "menuSmallerText": "텍스트 작게",
+  "menuActualSize": "실제 크기",
+  "menuWindow": "윈도우"
 }

@@ -398,6 +398,84 @@ void main() {
     });
   });
 
+  group('opening from the macOS menu', () {
+    final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
+
+    void mockMenuChannel(WidgetTester tester) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.menu,
+        (_) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.menu,
+          null,
+        ),
+      );
+    }
+
+    void chooseOpen(WidgetTester tester) {
+      final bar = tester.widget<PlatformMenuBar>(
+        find.byType(PlatformMenuBar, skipOffstage: false),
+      );
+      final file = bar.menus.firstWhere((m) => m.label == 'File');
+      (file as PlatformMenu).menus.first.onSelected!();
+    }
+
+    testWidgets('opening from the menu while a viewer is open replaces it', (
+      tester,
+    ) async {
+      mockMenuChannel(tester);
+      var picks = 0;
+      await pumpLibrary(
+        tester,
+        pick: () async =>
+            picks++ == 0 ? picked : (path: '/cache/other.md', name: 'other.md'),
+      );
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+      expect(find.text('Content of notes.md'), findsOneWidget);
+
+      chooseOpen(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(find.text('Content of other.md'), findsOneWidget);
+      // Back goes straight to the library, not to the first viewer.
+      Navigator.of(tester.element(find.byType(ViewerScreen))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(ViewerScreen), findsNothing);
+      expect(find.byType(LibraryScreen), findsOneWidget);
+    }, variant: macOS);
+
+    testWidgets('a second open while the picker is showing is ignored', (
+      tester,
+    ) async {
+      mockMenuChannel(tester);
+      final gate = Completer<DocumentSource?>();
+      var picks = 0;
+      await pumpLibrary(
+        tester,
+        pick: () {
+          picks++;
+          return gate.future;
+        },
+      );
+
+      chooseOpen(tester);
+      chooseOpen(tester);
+      await tester.pump();
+      expect(picks, 1);
+
+      gate.complete(null);
+      await tester.pumpAndSettle();
+      // Once the panel is closed, the next open works again.
+      chooseOpen(tester);
+      await tester.pump();
+      expect(picks, 2);
+    }, variant: macOS);
+  });
+
   group('Recents notifier', () {
     testWidgets('importing a 21st file evicts the oldest and its copy', (
       tester,

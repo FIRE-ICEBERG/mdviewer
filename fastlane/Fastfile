@@ -48,6 +48,28 @@ def asc_key
   { key_id: key_id, issuer_id: issuer_id, path: File.expand_path("~/keys/AuthKey_#{key_id}.p8") }
 end
 
+# Point the editable App Store version of one platform at the pubspec build.
+# iOS and macOS share the bundle ID and build numbers (universal purchase), so
+# both lookups are filtered by platform; otherwise an iOS build with the same
+# number could be attached to the Mac version.
+def attach_pubspec_build(platform)
+  # Without "+<build>" the lookup would match any build of the version.
+  match = File.read("../pubspec.yaml").match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/)
+  UI.user_error!("pubspec version must look like 1.2.0+4") unless match
+  name, number = match.captures
+  app = Spaceship::ConnectAPI::App.find("xyz.agle.mdviewer")
+  version = app.get_edit_app_store_version(platform: platform)
+  UI.user_error!("No editable App Store version for #{platform}") unless version
+  # Find the build first so a missing build leaves the version untouched.
+  build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: name, build_number: number,
+                                           platform: platform, processing_states: "VALID")
+                                      .find { |b| b.version == number && b.app_version == name }
+  UI.user_error!("Build #{name} (#{number}) not found on App Store Connect for #{platform}") unless build
+  version.update(attributes: { versionString: name }) unless version.version_string == name
+  version.select_build(build_id: build.id)
+  UI.success("#{platform} App Store version #{name} now uses build #{number}")
+end
+
 platform :ios do
   desc "Build a signed IPA from pubspec's version and upload it to TestFlight"
   lane :beta do
@@ -88,21 +110,7 @@ platform :ios do
   lane :attach_build do
     key = asc_key
     app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
-    # Without "+<build>" the lookup would match any build of the version.
-    match = File.read("../pubspec.yaml").match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/)
-    UI.user_error!("pubspec version must look like 1.2.0+4") unless match
-    name, number = match.captures
-    app = Spaceship::ConnectAPI::App.find("xyz.agle.mdviewer")
-    version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
-    UI.user_error!("No editable App Store version") unless version
-    # Find the build first so a missing build leaves the version untouched.
-    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: name, build_number: number,
-                                             processing_states: "VALID")
-                                        .find { |b| b.version == number && b.app_version == name }
-    UI.user_error!("Build #{name} (#{number}) not found on App Store Connect") unless build
-    version.update(attributes: { versionString: name }) unless version.version_string == name
-    version.select_build(build_id: build.id)
-    UI.success("App Store version #{name} now uses build #{number}")
+    attach_pubspec_build(Spaceship::ConnectAPI::Platform::IOS)
   end
 
   desc "Print the latest TestFlight build number"
@@ -110,5 +118,58 @@ platform :ios do
     key = asc_key
     app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
     UI.message("TestFlight latest build: #{latest_testflight_build_number(app_identifier: 'xyz.agle.mdviewer')}")
+  end
+end
+
+platform :mac do
+  desc "Build a signed Mac App Store pkg from pubspec's version and upload it to TestFlight"
+  lane :beta do
+    key = asc_key
+    api_key = app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    sh("cd .. && flutter build macos --release --config-only")
+    # Automatic signing; the API key lets Xcode fetch the distribution certs and
+    # profile. gym adds these flags to the export step itself.
+    auth = "-allowProvisioningUpdates -authenticationKeyPath #{key[:path]} " \
+           "-authenticationKeyID #{key[:key_id]} -authenticationKeyIssuerID #{key[:issuer_id]}"
+    build_mac_app(
+      workspace: "macos/Runner.xcworkspace",
+      scheme: "Runner",
+      export_method: "app-store",
+      output_directory: "build/macos/fastlane",
+      xcargs: auth,
+    )
+    # The pkg path comes from build_mac_app via lane_context.
+    upload_to_testflight(api_key: api_key, app_platform: "osx", skip_waiting_for_build_processing: true)
+  end
+
+  desc "Upload Mac App Store listing text and screenshots (no build, no submission)"
+  lane :metadata do
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    upload_to_app_store(
+      app_identifier: "xyz.agle.mdviewer",
+      platform: "osx",
+      metadata_path: "fastlane/metadata/mac",
+      screenshots_path: "fastlane/screenshots/mac",
+      overwrite_screenshots: true,
+      skip_binary_upload: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true, # skip the interactive HTML preview
+    )
+  end
+
+  desc "Point the editable Mac App Store version at pubspec's version and attach that build (no submission)"
+  lane :attach_build do
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    attach_pubspec_build(Spaceship::ConnectAPI::Platform::MAC_OS)
+  end
+
+  desc "Print the latest Mac TestFlight build number"
+  lane :status do
+    key = asc_key
+    app_store_connect_api_key(key_id: key[:key_id], issuer_id: key[:issuer_id], key_filepath: key[:path])
+    UI.message("Mac TestFlight latest build: #{latest_testflight_build_number(app_identifier: 'xyz.agle.mdviewer', platform: 'osx')}")
   end
 end

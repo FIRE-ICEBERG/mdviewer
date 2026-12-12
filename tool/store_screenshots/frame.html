@@ -28,6 +28,17 @@
   body.dark .bezel { background: #45443F; }
   body.tablet .bezel { border-radius: calc(var(--w) * .045) calc(var(--w) * .045) 0 0; padding: calc(var(--w) * .012); }
   body.tablet .bezel img { border-radius: calc(var(--w) * .035) calc(var(--w) * .035) 0 0; }
+  body.desktop h1 { font-size: calc(var(--w) * .04); }
+  body.desktop .rule { margin-top: calc(var(--h) * .06); }
+  body.desktop .device { margin-top: calc(var(--h) * .04); align-items: flex-start; }
+  body.desktop .bezel { height: auto; max-height: 100%; width: 84%; background: none; padding: 0;
+    border-radius: calc(var(--w) * .008) calc(var(--w) * .008) 0 0; overflow: hidden;
+    box-shadow: 0 calc(var(--w) * .012) calc(var(--w) * .04) rgba(0,0,0,.28),
+                0 0 0 1px rgba(0,0,0,.12); }
+  body.dark.desktop .bezel { box-shadow: 0 calc(var(--w) * .012) calc(var(--w) * .04) rgba(0,0,0,.6),
+                0 0 0 1px rgba(255,255,255,.14); }
+  body.desktop .bezel img { height: auto; width: 100%; object-fit: cover; object-position: top;
+    border-radius: calc(var(--w) * .008) calc(var(--w) * .008) 0 0; }
   body.tablet h1 { font-size: calc(var(--w) * .052); }
 </style>
 </head>
@@ -40,6 +51,7 @@
   document.documentElement.style.setProperty('--w', q.get('w') + 'px');
   document.documentElement.style.setProperty('--h', q.get('h') + 'px');
   if (q.get('dark') === '1') document.body.classList.add('dark');
+  if (q.get('desktop') === '1') document.body.classList.add('desktop');
   if (q.get('tablet') === '1') document.body.classList.add('tablet');
   document.getElementById('title').textContent = q.get('title');
   document.getElementById('shot').src = q.get('shot');

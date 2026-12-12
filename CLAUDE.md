@@ -1,9 +1,9 @@
 # MD Viewer
 
-Flutter Markdown viewer for iOS and Android. Bundle ID `xyz.agle.mdviewer`.
+Flutter Markdown viewer for iOS, Android and macOS. Bundle ID `xyz.agle.mdviewer`.
 Flutter 3.50 stable / Dart 3.14. Viewer only: no editing, sync, login, LaTeX,
 Mermaid, PDF export, ads or analytics. PDF *viewing* is in scope: pages render
-natively (PdfRenderer / PDFKit) as images over the channel
+natively (PdfRenderer on Android, PDFKit on iOS and macOS) as images over the channel
 `xyz.agle.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
 WebView, and the native-channel rules below apply to it too. `.html`/`.htm`
 files open in a reader mode: `html_converter.dart` turns them into the same
@@ -23,7 +23,7 @@ flutter gen-l10n                                           # after editing lib/l
 dart format .
 flutter analyze                                            # must report 0 issues
 flutter test                                               # must all pass
-flutter run
+flutter run                 # add -d macos for the Mac app
 ```
 
 Android release (Play):
@@ -51,16 +51,34 @@ Auth is an App Store Connect API key with the Admin role (needed for cloud
 signing): `~/keys/AuthKey_<ASC_KEY_ID>.p8`, with `ASC_KEY_ID` and
 `ASC_ISSUER_ID` in the git-ignored `fastlane/.env`. Signing stays automatic.
 
-Store listing (both stores, en + ko):
+macOS release (Mac App Store):
 
 ```sh
-tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android
+fastlane mac status         # latest TestFlight build number (read-only)
+fastlane mac beta           # build signed pkg, upload to TestFlight
+fastlane mac attach_build   # Mac App Store version = pubspec version, attach that build
+fastlane mac metadata       # listing text + screenshots, no submit
+```
+
+Same App Store Connect API key as iOS. Add the macOS platform to the existing
+app record first (universal purchase, same bundle ID). Minimum macOS is 12.0.
+Local Release builds sign with Apple Development; `mac beta` re-signs for
+distribution via automatic signing. Debug/Profile are ad-hoc. Swift tests:
+
+```sh
+flutter build macos --debug && xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS'
+```
+
+Store listing (all stores, en + ko; Mac via `fastlane mac metadata` above):
+
+```sh
+tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android, macos
 node tool/store_screenshots/render.mjs     # framed store images (headless Chrome)
 fastlane ios metadata                      # App Store text + screenshots, no submit
 fastlane android metadata                  # Play text, screenshots, feature graphic
 ```
 
-Listing text lives in `fastlane/metadata/{ios,android}/<locale>/` and is
+Listing text lives in `fastlane/metadata/{ios,android,mac}/<locale>/` and is
 committed. Screenshot scenes come from `integration_test/screenshots_test.dart`;
 headlines are in `render.mjs`. Generated images are git-ignored.
 
@@ -106,7 +124,8 @@ from the generated `AppLocalizations.localizationsDelegates`.
 - `data:` images: raster MIME types only, decoded in memory.
 - Files over 10 MB are rejected before being read.
 - Decode as UTF-8 with malformed bytes replaced; never crash on bad input.
-- No storage permissions. Android requests `INTERNET` only.
+- No storage permissions. Android requests `INTERNET` only. macOS runs in the
+  App Sandbox with user-selected read-only files and outgoing network only.
 
 ## Code conventions
 
@@ -122,7 +141,7 @@ from the generated `AppLocalizations.localizationsDelegates`.
 ## Files from other apps
 
 `MainActivity.kt` (Android) and `IncomingFilesPlugin` in `AppDelegate.swift`
-(iOS) copy a handed-over document into the app cache and send Dart
+(iOS, macOS) copy a handed-over document into the app cache and send Dart
 `{path, name}`, `{name, tooLargeBytes}` or `{name, unreadable}` over the
 channel `xyz.agle.mdviewer/incoming_files`. `incoming_files.dart` decodes
 it. Rules for that native code:
@@ -130,6 +149,8 @@ it. Rules for that native code:
 - Enforce the 10 MB limit on the bytes actually copied, not on a reported size.
 - Accept only what the system handed over: `content://` from another app on
   Android; the Documents/Inbox copy or a security-scoped URL on iOS.
+  `IncomingFilesPlugin` in `macos/Runner/AppDelegate.swift` accepts URLs from
+  `application(_:open:)` only, and rejects any file inside the app container.
 - Never use a name supplied by the sender as a path.
 - `MAX_BYTES` / `maxBytes` must match `maxDocumentBytes` in Dart.
 

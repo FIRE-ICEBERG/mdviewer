@@ -95,5 +95,12 @@
   "readingPreviewTitle": "Room to read.",
   "readingPreviewBody": "Good ideas deserve a quiet space. Settle in and enjoy the words in front of you.",
   "readingPreviewLabel": "PREVIEW",
-  "viewerAppearance": "Reading settings"
+  "viewerAppearance": "Reading settings",
+  "menuFile": "File",
+  "menuOpen": "Open…",
+  "menuView": "View",
+  "menuLargerText": "Larger Text",
+  "menuSmallerText": "Smaller Text",
+  "menuActualSize": "Actual Size",
+  "menuWindow": "Window"
 }

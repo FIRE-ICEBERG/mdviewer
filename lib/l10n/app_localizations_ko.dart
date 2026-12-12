@@ -195,4 +195,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get viewerAppearance => '읽기 설정';
+
+  @override
+  String get menuFile => '파일';
+
+  @override
+  String get menuOpen => '열기…';
+
+  @override
+  String get menuView => '보기';
+
+  @override
+  String get menuLargerText => '텍스트 크게';
+
+  @override
+  String get menuSmallerText => '텍스트 작게';
+
+  @override
+  String get menuActualSize => '실제 크기';
+
+  @override
+  String get menuWindow => '윈도우';
 }

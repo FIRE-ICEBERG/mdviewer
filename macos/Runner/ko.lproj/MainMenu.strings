@@ -1,0 +1,13 @@
+/* Korean menu items. The standard items of the Folio menu bar are copies of
+   these entries, so they stay English unless they are translated here. */
+
+"5kV-Vb-QxS.title" = "Folio에 관하여";
+"NMo-om-nkz.title" = "서비스";
+"hz9-B4-Xy5.title" = "서비스";
+"Olw-nP-bQN.title" = "Folio 가리기";
+"Vdr-fp-XzO.title" = "기타 가리기";
+"Kd2-mp-pUS.title" = "모두 보기";
+"4sb-4s-VLi.title" = "Folio 종료";
+"4J7-dP-txa.title" = "전체 화면 시작";
+"OY7-WF-poV.title" = "최소화";
+"R4o-n2-Eq4.title" = "확대/축소";
