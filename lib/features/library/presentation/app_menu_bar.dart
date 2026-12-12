@@ -14,7 +14,7 @@ class AppMenuBar extends ConsumerWidget {
     required this.onOpen,
     required this.onSettings,
     required this.onSupport,
-    required this.onCloseWindow,
+    required this.onCloseFallback,
     required this.child,
     super.key,
   });
@@ -23,8 +23,8 @@ class AppMenuBar extends ConsumerWidget {
   final VoidCallback onSettings;
   final VoidCallback onSupport;
 
-  /// Closes the window when no screen handles Close.
-  final VoidCallback onCloseWindow;
+  /// Runs when no focused screen handles Close.
+  final VoidCallback onCloseFallback;
   final Widget child;
 
   static const double _step = 0.1;
@@ -112,7 +112,8 @@ class AppMenuBar extends ConsumerWidget {
                 meta: true,
               ),
               onSelected: () {
-                if (!sendToFocus(const CloseDocumentIntent())) onCloseWindow();
+                final handled = sendToFocus(const CloseDocumentIntent());
+                if (!handled) onCloseFallback();
               },
             ),
           ],

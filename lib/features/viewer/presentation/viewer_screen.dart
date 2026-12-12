@@ -200,11 +200,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                   IconButton(
                     icon: const Icon(Icons.text_fields_rounded),
                     tooltip: l10n.viewerAppearance,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SettingsScreen(),
-                      ),
-                    ),
+                    onPressed: () =>
+                        Navigator.of(context).push(SettingsScreen.route()),
                   ),
                 ],
               ),

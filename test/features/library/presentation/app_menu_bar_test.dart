@@ -1,18 +1,32 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/core/window_channel.dart';
 import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
 import 'package:mdviewer/features/library/presentation/library_screen.dart';
 import 'package:mdviewer/features/settings/domain/app_settings.dart';
 import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
 import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
+import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/domain/document_parser.dart';
+import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 
 import '../../../helpers/pump_app.dart';
+
+// A valid 1x1 PNG, so Image.memory has something it can decode.
+final Uint8List _onePng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAE'
+  'hQGAhKmMIQAAAABJRU5ErkJggg==',
+);
 
 final _macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
@@ -43,7 +57,7 @@ Future<List<int>> _pump(
       onOpen: () => opened[0]++,
       onSettings: () {},
       onSupport: () {},
-      onCloseWindow: () {},
+      onCloseFallback: () {},
       child: const SizedBox(),
     ),
     preferences: preferences,
@@ -134,7 +148,7 @@ void main() {
         onOpen: () {},
         onSettings: () {},
         onSupport: () {},
-        onCloseWindow: () {},
+        onCloseFallback: () {},
         child: Actions(
           actions: {
             CopySelectionTextIntent: CallbackAction<CopySelectionTextIntent>(
@@ -244,7 +258,7 @@ void main() {
           onOpen: () {},
           onSettings: () {},
           onSupport: () {},
-          onCloseWindow: () => closed[0]++,
+          onCloseFallback: () => closed[0]++,
           child: Scaffold(
             body: TextButton(
               onPressed: () => Navigator.of(context).push(
@@ -304,6 +318,10 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(ViewerScreen), findsOneWidget);
     expect(closed[0], 0);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(ViewerScreen), findsNothing);
+    expect(closed[0], 0);
   }, variant: _macOS);
 
   testWidgets('app menu has Settings… ⌘, and Help has Folio Support', (
@@ -352,6 +370,123 @@ void main() {
     _item(tester, 'Help', 'Folio Support').onSelected!();
     await tester.pump();
     expect(opened, [Uri.parse('https://agle.xyz/')]);
+  }, variant: _macOS);
+
+  /// A real library on macOS; returns how often the window was closed.
+  Future<List<int>> pumpLibrary(
+    WidgetTester tester, {
+    List<Override> overrides = const [],
+  }) async {
+    mockMenuChannel(tester);
+    final closed = [0];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel(windowChannelName),
+      (call) async {
+        if (call.method == 'close') closed[0]++;
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel(windowChannelName),
+        null,
+      ),
+    );
+    await pumpApp(tester, const LibraryScreen(), overrides: overrides);
+    await tester.pump();
+    return closed;
+  }
+
+  NavigatorState navigatorOf(WidgetTester tester) =>
+      Navigator.of(tester.element(find.byType(LibraryScreen)));
+
+  testWidgets('Close ⌘W on the library closes the window', (tester) async {
+    final closed = await pumpLibrary(tester);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(closed[0], 1);
+  }, variant: _macOS);
+
+  testWidgets('Close ⌘W goes back from Settings', (tester) async {
+    final closed = await pumpLibrary(tester);
+    _item(tester, 'Folio', 'Settings…').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(closed[0], 0);
+  }, variant: _macOS);
+
+  testWidgets('Close ⌘W goes back from a failure screen', (tester) async {
+    final closed = await pumpLibrary(tester);
+    navigatorOf(tester).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const DocumentFailureScreen(
+          name: 'x.md',
+          failure: FileUnreadable(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(DocumentFailureScreen), findsOneWidget);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(DocumentFailureScreen), findsNothing);
+    expect(closed[0], 0);
+  }, variant: _macOS);
+
+  testWidgets('Close ⌘W closes only the PDF go-to-page dialog', (tester) async {
+    const pdf = (path: '/recents/a.pdf', name: 'a.pdf');
+    final closed = await pumpLibrary(
+      tester,
+      overrides: [
+        pdfDocumentProvider.overrideWith(
+          (ref, source) async => Ok(
+            PdfDocument(id: 1, pageSizes: [(width: 612.0, height: 792.0)]),
+          ),
+        ),
+        pdfPageProvider.overrideWith((ref, request) async => _onePng),
+      ],
+    );
+    navigatorOf(tester).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const PdfViewerScreen(source: pdf),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Go to page'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(PdfViewerScreen), findsOneWidget);
+    expect(closed[0], 0);
+  }, variant: _macOS);
+
+  testWidgets('Settings… ⌘, does not stack over Settings from a viewer', (
+    tester,
+  ) async {
+    await pumpLibrary(tester);
+    navigatorOf(tester).push(SettingsScreen.route());
+    await tester.pumpAndSettle();
+    _item(tester, 'Folio', 'Settings…').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+  }, variant: _macOS);
+
+  testWidgets('Folio Support that fails to open says so', (tester) async {
+    await pumpLibrary(
+      tester,
+      overrides: [linkOpenerProvider.overrideWithValue((uri) async => false)],
+    );
+    _item(tester, 'Help', 'Folio Support').onSelected!();
+    await tester.pump();
+    expect(find.text('The link could not be opened.'), findsOneWidget);
   }, variant: _macOS);
 
   testWidgets('labels are localized', (tester) async {

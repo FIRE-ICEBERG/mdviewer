@@ -60,34 +60,32 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// the panel is open, and a second press must not queue another panel.
   bool _picking = false;
 
-  static const _settingsRoute = 'settings';
-
-  /// Shows the settings, unless they are already the visible screen.
+  /// Shows the settings, unless they are already open.
   void _openSettings() {
-    final navigator = Navigator.of(context);
-    var onTop = false;
-    // A predicate that always accepts pops nothing; it only reads the top.
-    navigator.popUntil((route) {
-      onTop = route.settings.name == _settingsRoute;
-      return true;
-    });
-    if (onTop) return;
-    navigator.push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: _settingsRoute),
-        builder: (_) => const SettingsScreen(),
-      ),
-    );
+    if (SettingsScreen.isOpen) return;
+    Navigator.of(context).push(SettingsScreen.route());
   }
 
   Future<void> _openSupport() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final uri = safeLinkUri('https://agle.xyz/');
     if (uri == null) return;
     try {
-      await ref.read(linkOpenerProvider)(uri);
+      final opened = await ref.read(linkOpenerProvider)(uri);
+      if (opened) return;
     } on PlatformException {
-      // The browser could not be started; the menu has nowhere to say so.
+      // Reported below, like a failed link in a document.
     }
+    messenger.showSnackBar(SnackBar(content: Text(l10n.linkOpenFailed)));
+  }
+
+  /// Close with no screen handling it: go back from a pushed screen, and
+  /// close the window only from the library itself.
+  Future<void> _closeOrGoBack() async {
+    final navigator = Navigator.of(context);
+    if (await navigator.maybePop()) return;
+    await closeWindow();
   }
 
   Future<void> _pickAndOpen() async {
@@ -159,7 +157,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       onOpen: _pickAndOpen,
       onSettings: _openSettings,
       onSupport: _openSupport,
-      onCloseWindow: closeWindow,
+      onCloseFallback: _closeOrGoBack,
       child: Scaffold(
         appBar: AppBar(
           title: Row(

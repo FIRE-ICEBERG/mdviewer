@@ -7,6 +7,18 @@ import 'package:mdviewer/l10n/app_localizations.dart';
 class SettingsScreen extends ConsumerWidget {
   const new({super.key});
 
+  static Route<void>? _open;
+
+  /// Whether a settings screen is in the navigator stack right now.
+  static bool get isOpen {
+    final route = _open;
+    return route != null && route.navigator != null && route.isActive;
+  }
+
+  /// The one way to show the settings; every entry point pushes this.
+  static Route<void> route() =>
+      _open = MaterialPageRoute<void>(builder: (_) => const SettingsScreen());
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
