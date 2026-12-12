@@ -28,11 +28,15 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
   /// Copies [source] into app storage, then shows the stored copy, or the
   /// reason the file could not be imported.
+  ///
+  /// The file is always imported; it is shown only if [stillWanted] (when
+  /// given) still returns true once the import is done.
   static Future<void> importAndOpen(
     WidgetRef ref,
     NavigatorState navigator,
-    DocumentSource source,
-  ) async {
+    DocumentSource source, {
+    bool Function()? stillWanted,
+  }) async {
     final result = await ref.read(recentsProvider.notifier).importFile(source);
     final screen = switch (result) {
       Ok(:final value) => _viewerFor((
@@ -44,6 +48,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
         failure: failure,
       ),
     };
+    if (!(stillWanted?.call() ?? true)) return;
     navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
@@ -59,6 +64,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// Whether the file picker is showing. The menu shortcut stays live while
   /// the panel is open, and a second press must not queue another panel.
   bool _picking = false;
+
+  /// Counts the files meant to be shown (hand-overs and picks). An import that
+  /// finishes after a newer one was started is kept but not shown, so files
+  /// opened together leave only the last on screen.
+  int _handOvers = 0;
 
   /// Shows the settings, unless they are already open.
   void _openSettings() {
@@ -114,7 +124,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     // Like a hand-over, a pick replaces whatever is open (the menu shortcut
     // works from inside a viewer).
     navigator.popUntil((route) => route.isFirst);
-    await LibraryScreen.importAndOpen(ref, navigator, source);
+    final mine = ++_handOvers;
+    await LibraryScreen.importAndOpen(
+      ref,
+      navigator,
+      source,
+      stillWanted: () => mounted && mine == _handOvers,
+    );
     await picker.clearTemporaryFiles();
   }
 
@@ -124,7 +140,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     switch (file) {
       case IncomingDocument(:final source):
-        unawaited(LibraryScreen.importAndOpen(ref, navigator, source));
+        final mine = ++_handOvers;
+        unawaited(
+          LibraryScreen.importAndOpen(
+            ref,
+            navigator,
+            source,
+            stillWanted: () => mounted && mine == _handOvers,
+          ),
+        );
       case IncomingRejected(:final name, :final failure):
         navigator.push(
           MaterialPageRoute<void>(

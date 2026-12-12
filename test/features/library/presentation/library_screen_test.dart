@@ -321,6 +321,29 @@ void main() {
       expect(loaded.single.path, startsWith('/recents/'));
     });
 
+    testWidgets(
+      'several files handed over at once: all imported, only the last shown',
+      (tester) async {
+        final incoming = StreamController<IncomingFile>();
+        addTearDown(incoming.close);
+        await pumpLibrary(tester, incoming: incoming.stream);
+
+        for (final n in ['one.md', 'two.md', 'three.md']) {
+          incoming.add(IncomingDocument((path: '/cache/incoming/$n', name: n)));
+        }
+        await tester.pumpAndSettle();
+
+        expect(repository.stored, hasLength(3));
+        expect(find.byType(ViewerScreen), findsOneWidget);
+        expect(find.text('three.md'), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(ViewerScreen), findsNothing);
+        expect(find.byType(LibraryScreen), findsOneWidget);
+      },
+    );
+
     testWidgets('that was rejected by the platform shows the reason', (
       tester,
     ) async {
