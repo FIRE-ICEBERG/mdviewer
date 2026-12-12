@@ -1,0 +1,29 @@
+Folio is a quiet reader for your documents. Open a Markdown, PDF, HTML or text file and read it the way it was meant to look, without an editor, an account or anything running in the background.
+
+READ MARKDOWN PROPERLY
+• GitHub Flavored Markdown: tables, task lists, strikethrough and autolinks
+• Code blocks with syntax highlighting and a copy button
+• Table of contents to jump between headings
+• Search inside the document with previous and next
+• Selectable text
+
+PDF AND HTML TOO
+• PDFs render with the system's own engine, with zoom and go to page
+• HTML files open in a clean reader mode: the text, headings, lists, tables and images, without scripts or clutter
+
+MADE FOR READING
+• Pinch on the trackpad or press ⌘+ and ⌘− to change the text size
+• Light, dark or system theme
+• Your last 20 files stay in the library for quick access
+• English and Korean
+
+OPEN FROM ANYWHERE
+Press ⌘O, choose Open With in Finder, or drop a document on Folio in the Dock.
+
+PRIVATE BY DESIGN
+Folio collects nothing. There are no ads, no analytics and no sign-in. Documents you open are copied into the app's private storage on your Mac and never leave it. Remote images load only if you turn that on.
+
+Files up to 10 MB are supported.
+
+Privacy Policy: https://agle.xyz/privacy/folio/
+Terms of Service: https://agle.xyz/terms/folio/
