@@ -155,6 +155,12 @@ abstract class AppLocalizations {
   /// **'Go to page'**
   String get pdfGoToPage;
 
+  /// No description provided for @pdfSearchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF pages can\'t be searched.'**
+  String get pdfSearchUnavailable;
+
   /// No description provided for @errorPickerFailed.
   ///
   /// In en, this message translates to:

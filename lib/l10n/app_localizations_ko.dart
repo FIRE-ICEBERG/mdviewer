@@ -46,6 +46,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pdfGoToPage => '페이지로 이동';
 
   @override
+  String get pdfSearchUnavailable => 'PDF 페이지는 검색할 수 없습니다.';
+
+  @override
   String get errorPickerFailed => '파일 선택기를 열 수 없습니다.';
 
   @override

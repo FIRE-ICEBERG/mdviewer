@@ -10,6 +10,7 @@
   "errorFileProtected": "암호로 보호된 파일이라 열 수 없습니다.",
   "pdfPageLabel": "{total}페이지 중 {page}페이지",
   "pdfGoToPage": "페이지로 이동",
+  "pdfSearchUnavailable": "PDF 페이지는 검색할 수 없습니다.",
   "errorPickerFailed": "파일 선택기를 열 수 없습니다.",
   "copyCode": "코드 복사",
   "codeCopied": "코드를 복사했습니다",

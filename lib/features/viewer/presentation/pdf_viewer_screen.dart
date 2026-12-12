@@ -42,6 +42,17 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
         return null;
       },
     ),
+    // Pages are bitmaps with no text to search; say so rather than ignore
+    // the command.
+    FindIntent: CallbackAction<FindIntent>(
+      onInvoke: (_) {
+        final message = AppLocalizations.of(context).pdfSearchUnavailable;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+        return null;
+      },
+    ),
     ResizeIntent: CallbackAction<ResizeIntent>(
       onInvoke: (intent) {
         _zoom(intent.step);

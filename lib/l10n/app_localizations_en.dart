@@ -48,6 +48,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pdfGoToPage => 'Go to page';
 
   @override
+  String get pdfSearchUnavailable => 'PDF pages can\'t be searched.';
+
+  @override
   String get errorPickerFailed => 'The file picker could not be opened.';
 
   @override

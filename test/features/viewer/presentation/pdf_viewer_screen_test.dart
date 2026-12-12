@@ -152,6 +152,16 @@ void main() {
     expect(find.byType(PdfViewerScreen), findsNothing);
   });
 
+  testWidgets('⌘F in a PDF says that pages cannot be searched', (tester) async {
+    await pumpPdf(tester, open: () async => Ok(document(2)));
+    await tester.pumpAndSettle();
+
+    expect(sendToFocus(const FindIntent()), isTrue);
+    await tester.pump();
+
+    expect(find.text("PDF pages can't be searched."), findsOneWidget);
+  });
+
   group('zoom', () {
     final recorded = <int>[];
 

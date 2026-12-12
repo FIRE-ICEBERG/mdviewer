@@ -37,6 +37,7 @@
     }
   },
   "pdfGoToPage": "Go to page",
+  "pdfSearchUnavailable": "PDF pages can't be searched.",
   "errorPickerFailed": "The file picker could not be opened.",
   "copyCode": "Copy code",
   "codeCopied": "Code copied",
