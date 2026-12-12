@@ -29,9 +29,9 @@
   - dispose every controller, listener and timer.
 - Whole-page caps stay **2048 px wide and 4096 px tall**, unchanged on every platform.
 - Region-render caps:
-  - **4096 px** on either side of the region bitmap;
+  - **4096 x 4096 = 16.8 million pixels** in the region bitmap, in any shape;
   - **16384 px** for the implied whole-page width.
-  - A region bitmap that would pass 4096 is scaled down to fit, not refused.
+  - A region bitmap that would pass the pixel count is scaled down to fit, not refused; Dart drops the margin first when it would pass the cap.
 - Every cap constant carries a "Keep in sync with ..." comment naming the other copies:
   - `macos/Runner/AppDelegate.swift`
   - `ios/Runner/AppDelegate.swift`

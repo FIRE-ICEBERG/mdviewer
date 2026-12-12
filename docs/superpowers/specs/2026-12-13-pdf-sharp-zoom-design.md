@@ -82,10 +82,13 @@ These would make the change a failure even if pages end up sharp:
   `(right-left) x width` by `(bottom-top) x pageHeightAtWidth` pixels.
 - Separate caps for region renders, so a hostile request cannot allocate
   without bound:
-  - the region bitmap is at most 4096 x 4096 pixels;
+  - the region bitmap is at most 4096 x 4096 = 16.8 million pixels, in any
+    shape (a 5120 x 2880 region is not scaled);
   - the implied whole-page width is at most 16384 px.
-  - When the bitmap would exceed 4096, it is scaled down to fit (still
-    covering the same region) instead of failing.
+  - When the bitmap would exceed the pixel count, both sides scale down by
+    the same factor (still covering the same region) instead of failing.
+    Dart drops the margin from the region first when the margined region
+    would pass the cap.
 - Same serial queue and same PNG output as today. The region is drawn by
   translating and scaling the CGContext before `page.draw(with: .mediaBox,
   to:)`, keeping the current rotation handling.
@@ -128,20 +131,27 @@ These would make the change a failure even if pages end up sharp:
     was rendered for the same width. After a zoom change it is removed at
     once, because it would sit at the wrong scale.
   - No fade is needed. The layer replaces pixels of the same picture.
+- **One render at a time.** At most one region render is in flight per
+  document. Pages say what they want; a request that becomes obsolete
+  before its turn never reaches the native side, and when the render in
+  flight finishes the page that asked last goes next. A failed render is not
+  retried; it waits for the next rest. A layer that already covers the
+  visible part of its page, without the margin, is kept and nothing is
+  asked.
 - **Lifetime.** Leaving view disposes a page's layer with the page, as the
   lazy list already does. At most the pages in view hold one layer each.
 
 ### Constants and their sync
 
 - The existing 2048 / 4096 whole-page caps are unchanged.
-- The new region caps (4096 region side, 16384 whole-page width) live in
+- The new region caps (4096 x 4096 region pixels, 16384 whole-page width) live in
   both Swift files and in `pdf_viewer_screen.dart`, each with a "keep in
   sync" comment, as the current caps have.
 
 ## Testing
 
 - **Swift (macOS RunnerTests and iOS RunnerTests):**
-  - region size math, including the scale-down past 4096 and rejection of
+  - region size math, including the scale-down past the pixel cap and rejection of
     bad fractions;
   - a pixel test: render a known page region and check that a mark at a
     known position lands where expected, including a rotated page.

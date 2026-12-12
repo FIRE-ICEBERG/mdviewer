@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 
-// The four caps below are mirrored by the native renderers. Keep in sync with
+// The caps below are mirrored by the native renderers. Keep in sync with
 // `macos/Runner/AppDelegate.swift` and `ios/Runner/AppDelegate.swift`; the
 // whole-page caps also in `PdfChannel.kt` on Android.
 
@@ -18,9 +18,10 @@ const int pdfMaxRenderWidth = 2048;
 /// `PdfChannel.kt`.
 const int pdfMaxRenderHeight = 4096;
 
-/// Longest side of one region bitmap, in pixels. Keep in sync with
-/// `macos/Runner/AppDelegate.swift` and `ios/Runner/AppDelegate.swift`.
-const int pdfMaxRegionSide = 4096;
+/// Most pixels one region bitmap may hold, in any shape (4096 x 4096). Keep
+/// in sync with `macos/Runner/AppDelegate.swift` and
+/// `ios/Runner/AppDelegate.swift`.
+const int pdfMaxRegionPixels = 4096 * 4096;
 
 /// Widest page a region is cut from, in pixels. Keep in sync with
 /// `macos/Runner/AppDelegate.swift` and `ios/Runner/AppDelegate.swift`.
@@ -94,3 +95,37 @@ Rect? pdfDetailRegion({
     snapUp(fraction(clip.bottom, page.top, page.height)),
   );
 }
+
+/// Like [pdfDetailRegion], but without the margin when the margined region,
+/// rendered for a page [pageWidth] pixels wide, would hold more than
+/// [pdfMaxRegionPixels] pixels. The native side would scale such a bitmap
+/// down; the visible part is worth more than the margin.
+Rect? pdfBoundedDetailRegion({
+  required Rect page,
+  required Rect visible,
+  required int pageWidth,
+}) {
+  final margined = pdfDetailRegion(page: page, visible: visible);
+  if (margined == null) {
+    return null;
+  }
+  final scale = pageWidth / page.width;
+  final pixels =
+      margined.width *
+      page.width *
+      scale *
+      margined.height *
+      page.height *
+      scale;
+  if (pixels <= pdfMaxRegionPixels) {
+    return margined;
+  }
+  return pdfDetailRegion(page: page, visible: visible, margin: 0);
+}
+
+/// Whether [shown] contains all of [needed]; both are fractions of a page.
+bool pdfRegionCovers(Rect shown, Rect needed) =>
+    shown.left <= needed.left &&
+    shown.top <= needed.top &&
+    shown.right >= needed.right &&
+    shown.bottom >= needed.bottom;
