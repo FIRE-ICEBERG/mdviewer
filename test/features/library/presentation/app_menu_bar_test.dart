@@ -182,6 +182,8 @@ void main() {
     await _pump(tester);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
+    expect(sendToFocus(CopySelectionTextIntent.copy), isFalse);
+    expect(sendToFocus(const FindIntent()), isFalse);
     _item(tester, 'Edit', 'Copy').onSelected!();
     _item(tester, 'Edit', 'Select All').onSelected!();
     _item(tester, 'Edit', 'Find…').onSelected!();

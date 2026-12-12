@@ -22,6 +22,8 @@ class DocumentView extends ConsumerWidget {
     required this.source,
     required this.document,
     this.controller,
+    this.selectionKey,
+    this.selectionFocus,
     super.key,
   });
 
@@ -32,6 +34,10 @@ class DocumentView extends ConsumerWidget {
 
   /// Jumps the view to a block, for the table of contents and search.
   final BlockListController? controller;
+
+  /// Lets the screen select all and copy, which menu commands ask for.
+  final GlobalKey<SelectionAreaState>? selectionKey;
+  final FocusNode? selectionFocus;
 
   Future<void> _openLink(
     BuildContext context,
@@ -72,6 +78,8 @@ class DocumentView extends ConsumerWidget {
     final blocks = document.blocks;
     final list = _PinchToResize(
       child: SelectionArea(
+        key: selectionKey,
+        focusNode: selectionFocus,
         child: BlockList(
           controller: controller,
           padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),

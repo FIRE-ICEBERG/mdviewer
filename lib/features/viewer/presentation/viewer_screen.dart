@@ -27,7 +27,41 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _listController = BlockListController();
   final _searchField = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _selectionFocus = FocusNode();
+  final _selectionKey = GlobalKey<SelectionAreaState>();
   bool _searching = false;
+
+  // Kept in a field: Actions notifies its dependents when the map changes.
+  late final Map<Type, Action<Intent>> _actions = {
+    FindIntent: CallbackAction<FindIntent>(
+      onInvoke: (_) {
+        _openSearch();
+        return null;
+      },
+    ),
+    CloseDocumentIntent: CallbackAction<CloseDocumentIntent>(
+      onInvoke: (_) {
+        if (_searching) {
+          _closeSearch();
+        } else {
+          Navigator.of(context).maybePop();
+        }
+        return null;
+      },
+    ),
+    // The primary focus is above the SelectionArea, so reach it by key.
+    SelectAllTextIntent: CallbackAction<SelectAllTextIntent>(
+      onInvoke: (_) {
+        final region = _selectionKey.currentState?.selectableRegion;
+        if (region == null) return null;
+        // Focus the area so that a following Copy reaches its own action.
+        _selectionFocus.requestFocus();
+        region.selectAll(SelectionChangedCause.keyboard);
+        return null;
+      },
+    ),
+  };
 
   DocumentSearch get _search =>
       ref.read(documentSearchProvider(widget.source).notifier);
@@ -35,6 +69,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   @override
   void dispose() {
     _searchField.dispose();
+    _searchFocus.dispose();
+    _selectionFocus.dispose();
     super.dispose();
   }
 
@@ -44,6 +80,19 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     forward ? _search.next() : _search.previous();
     final current = ref.read(documentSearchProvider(widget.source)).current;
     if (current != null) _listController.jumpTo(current.blockIndex);
+  }
+
+  void _openSearch() {
+    if (ref.read(documentProvider(widget.source)).value
+        is! Ok<ParsedDocument>) {
+      return;
+    }
+    setState(() => _searching = true);
+    // The screen's own Focus already holds the route's autofocus, so the
+    // field cannot rely on `autofocus`.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _searching) _searchFocus.requestFocus();
+    });
   }
 
   void _closeSearch() {
@@ -74,24 +123,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     // focus scope sits above this widget, so the Actions go above an
     // autofocused Focus: the primary focus is then always below them.
     return Actions(
-      actions: {
-        FindIntent: CallbackAction<FindIntent>(
-          onInvoke: (_) {
-            if (document != null) setState(() => _searching = true);
-            return null;
-          },
-        ),
-        CloseDocumentIntent: CallbackAction<CloseDocumentIntent>(
-          onInvoke: (_) {
-            if (_searching) {
-              _closeSearch();
-            } else {
-              Navigator.of(context).maybePop();
-            }
-            return null;
-          },
-        ),
-      },
+      actions: _actions,
       child: Focus(
         autofocus: true,
         child: _buildScreen(l10n, source, document, loaded),
@@ -122,7 +154,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                 ),
                 title: TextField(
                   controller: _searchField,
-                  autofocus: true,
+                  focusNode: _searchFocus,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: l10n.searchHint,
@@ -156,7 +188,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                     IconButton(
                       icon: const Icon(Icons.search),
                       tooltip: l10n.searchInDocument,
-                      onPressed: () => setState(() => _searching = true),
+                      onPressed: _openSearch,
                     ),
                     IconButton(
                       icon: const Icon(Icons.toc),
@@ -190,6 +222,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
             source: source,
             document: value,
             controller: _listController,
+            selectionKey: _selectionKey,
+            selectionFocus: _selectionFocus,
           ),
           AsyncData(value: Err(:final failure)) => DocumentFailureView(failure),
           AsyncError() => const DocumentFailureView(FileUnreadable()),

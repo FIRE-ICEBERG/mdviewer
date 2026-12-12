@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,16 +159,61 @@ void main() {
   });
 
   group('search', () {
-    testWidgets('Find opens the search field', (tester) async {
+    bool fieldFocused(WidgetTester tester) => tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode
+        .hasFocus;
+
+    testWidgets('Find opens the search field with focus', (tester) async {
       await pumpViewer(tester, 'cat\n');
       expect(find.byType(TextField), findsNothing);
 
       expect(sendToFocus(const FindIntent()), isTrue);
       await tester.pump();
+      await tester.pump();
 
       expect(find.byType(TextField), findsOneWidget);
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.autofocus, isTrue);
+      expect(fieldFocused(tester), isTrue);
+    });
+
+    testWidgets('the search icon gives the field focus', (tester) async {
+      await pumpViewer(tester, 'cat\n');
+      await tester.tap(find.byTooltip('Search in document'));
+      await tester.pump();
+      await tester.pump();
+      expect(fieldFocused(tester), isTrue);
+    });
+
+    testWidgets('Select All then Copy work right after load', (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied =
+                (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pumpViewer(tester, 'alpha beta\n');
+      await tester.pumpAndSettle();
+
+      expect(
+        sendToFocus(const SelectAllTextIntent(SelectionChangedCause.keyboard)),
+        isTrue,
+      );
+      await tester.pump();
+      expect(sendToFocus(CopySelectionTextIntent.copy), isTrue);
+      await tester.pump();
+
+      expect(copied, contains('alpha beta'));
     });
 
     testWidgets('highlights matches only after the debounce', (tester) async {
@@ -194,7 +240,7 @@ void main() {
 
       for (final partial in ['c', 'ca', 'cat']) {
         await tester.enterText(find.byType(TextField), partial);
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
         expectMarked(tester);
       }
       await tester.pump(DocumentSearch.debounce);
