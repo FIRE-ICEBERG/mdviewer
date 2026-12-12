@@ -211,6 +211,109 @@ final class PdfPageFamily extends $Family
   String toString() => r'pdfPageProvider';
 }
 
+/// PNG bytes of one region of a page, rendered at full resolution.
+///
+/// Auto-disposed like [pdfPage]: a region that is no longer on screen
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
+
+@ProviderFor(pdfPageDetail)
+final pdfPageDetailProvider = PdfPageDetailFamily._();
+
+/// PNG bytes of one region of a page, rendered at full resolution.
+///
+/// Auto-disposed like [pdfPage]: a region that is no longer on screen
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
+
+final class PdfPageDetailProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Uint8List>,
+          Uint8List,
+          FutureOr<Uint8List>
+        >
+    with $FutureModifier<Uint8List>, $FutureProvider<Uint8List> {
+  /// PNG bytes of one region of a page, rendered at full resolution.
+  ///
+  /// Auto-disposed like [pdfPage]: a region that is no longer on screen
+  /// releases its bytes. Never retried: a failed sharp layer waits for the next
+  /// rest instead of queueing more renders on the native side.
+  PdfPageDetailProvider._({
+    required PdfPageDetailFamily super.from,
+    required PdfDetailRequest super.argument,
+  }) : super(
+         retry: _noRetry,
+         name: r'pdfPageDetailProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$pdfPageDetailHash();
+
+  @override
+  String toString() {
+    return r'pdfPageDetailProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<Uint8List> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Uint8List> create(Ref ref) {
+    final argument = this.argument as PdfDetailRequest;
+    return pdfPageDetail(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PdfPageDetailProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$pdfPageDetailHash() => r'7f29681763579d9b566cd41a09be14367019cddb';
+
+/// PNG bytes of one region of a page, rendered at full resolution.
+///
+/// Auto-disposed like [pdfPage]: a region that is no longer on screen
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
+
+final class PdfPageDetailFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<Uint8List>, PdfDetailRequest> {
+  PdfPageDetailFamily._()
+    : super(
+        retry: _noRetry,
+        name: r'pdfPageDetailProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// PNG bytes of one region of a page, rendered at full resolution.
+  ///
+  /// Auto-disposed like [pdfPage]: a region that is no longer on screen
+  /// releases its bytes. Never retried: a failed sharp layer waits for the next
+  /// rest instead of queueing more renders on the native side.
+
+  PdfPageDetailProvider call(PdfDetailRequest request) =>
+      PdfPageDetailProvider._(argument: request, from: this);
+
+  @override
+  String toString() => r'pdfPageDetailProvider';
+}
+
 /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
 ///
 /// The zoom is 1.25 to the power of a whole step count, so stepping back

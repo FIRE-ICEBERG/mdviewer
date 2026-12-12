@@ -5,7 +5,9 @@ Flutter 3.50 stable / Dart 3.14. Viewer only: no editing, sync, login, LaTeX,
 Mermaid, PDF export, ads or analytics. PDF *viewing* is in scope: pages render
 natively (PdfRenderer on Android, PDFKit on iOS and macOS) as images over the channel
 `xyz.agle.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
-WebView, and the native-channel rules below apply to it too. `.html`/`.htm`
+WebView, and the native-channel rules below apply to it too. On iOS and macOS
+a zoomed page also gets a sharp render of only its visible region
+(`pdf_detail.dart`). `.html`/`.htm`
 files open in a reader mode: `html_converter.dart` turns them into the same
 node tree as Markdown, so they render natively.
 

@@ -274,6 +274,16 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// PdfChannel.kt.
   static let maxRenderHeight: CGFloat = 4096
 
+  /// Most pixels a region bitmap may hold, in any shape (4096 x 4096); a
+  /// larger one is scaled down to fit. Keep in sync with
+  /// `ios/Runner/AppDelegate.swift` and
+  /// `lib/features/viewer/domain/pdf_detail.dart`.
+  static let maxRegionPixels: CGFloat = 4096 * 4096
+
+  /// Widest whole page a region render may imply, in pixels. Keep in sync with
+  /// `ios/Runner/AppDelegate.swift` and `lib/features/viewer/domain/pdf_detail.dart`.
+  static let maxRegionPageWidth = 16384
+
   private let queue = DispatchQueue(label: "xyz.agle.mdviewer/pdf")
 
   /// Open documents by the id Dart holds. Touched only on [queue].
@@ -306,8 +316,13 @@ final class PdfPlugin: NSObject, FlutterPlugin {
         result(FlutterError(code: "render", message: "bad arguments", details: nil))
         return
       }
+      let region = Self.parseRegion(arguments)
+      if region == .invalid {
+        result(FlutterError(code: "render", message: "bad arguments", details: nil))
+        return
+      }
       queue.async {
-        let payload = self.render(id: id, pageIndex: page, width: width)
+        let payload = self.render(id: id, pageIndex: page, width: width, region: region)
         DispatchQueue.main.async {
           if let payload {
             result(FlutterStandardTypedData(bytes: payload))
@@ -351,27 +366,107 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   }
 
   /// PNG bytes of one page, [width] pixels wide, or nil when it fails.
-  private func render(id: Int, pageIndex: Int, width: Int) -> Data? {
+  /// With a region, [width] is the width of the whole page and only the region
+  /// is drawn.
+  private func render(id: Int, pageIndex: Int, width: Int, region: RegionArgument) -> Data? {
     guard let document = documents[id], let page = document.page(at: pageIndex) else { return nil }
+    if case .region(let rect) = region {
+      return Self.renderRegionPNG(page: page, pageWidth: width, region: rect)
+    }
     return Self.renderPNG(page: page, requestedWidth: width)
   }
 
-  /// PNG bytes of [page], [requestedWidth] pixels wide (within the caps of
-  /// `renderSize`), drawn straight into the bitmap with no intermediate image.
-  static func renderPNG(page: PDFPage, requestedWidth: Int) -> Data? {
-    let display = displaySize(of: page)
-    guard let size = renderSize(pageSize: display, requestedWidth: requestedWidth) else {
-      return nil
+  /// The optional `left`/`top`/`right`/`bottom` channel arguments of `render`.
+  enum RegionArgument: Equatable {
+    case none
+    /// Fractions of the page as shown, from its top-left: `x` = left,
+    /// `y` = top, `width` = right - left, `height` = bottom - top.
+    case region(CGRect)
+    case invalid
+  }
+
+  /// `.none` when no edge is present, `.region` when all four are finite
+  /// doubles with 0 <= left < right <= 1 and 0 <= top < bottom <= 1, else
+  /// `.invalid`.
+  static func parseRegion(_ arguments: [String: Any]?) -> RegionArgument {
+    let keys = ["left", "top", "right", "bottom"]
+    let present = keys.filter { arguments?[$0] != nil }
+    if present.isEmpty { return .none }
+    guard present.count == keys.count, let arguments else { return .invalid }
+    var values = [Double]()
+    for key in keys {
+      guard let value = arguments[key] as? Double, value.isFinite else { return .invalid }
+      values.append(value)
     }
-    let pixelsWide = Int(size.width)
-    let pixelsHigh = Int(size.height)
-    // Exactly w x h pixels, whatever the screen scale: the requested width is
-    // in pixels. The white fill below keeps the page opaque.
+    let (left, top, right, bottom) = (values[0], values[1], values[2], values[3])
+    guard left >= 0, left < right, right <= 1, top >= 0, top < bottom, bottom <= 1 else {
+      return .invalid
+    }
+    return .region(CGRect(x: left, y: top, width: right - left, height: bottom - top))
+  }
+
+  /// The bitmap size in pixels for [region] (fractions of the page) of a page
+  /// of [pageSize] points shown [pageWidth] pixels wide, or nil for an empty
+  /// page. [pageWidth] is clamped to `1...maxRegionPageWidth`. A bitmap with
+  /// more than `maxRegionPixels` pixels scales both sides down by the same
+  /// factor, rounding down, so the product never passes the cap.
+  static func regionRenderSize(pageSize: CGSize, pageWidth: Int, region: CGRect) -> CGSize? {
+    guard pageSize.width.isFinite, pageSize.height.isFinite,
+      pageSize.width > 0, pageSize.height > 0
+    else { return nil }
+    let wide = CGFloat(min(max(pageWidth, 1), maxRegionPageWidth))
+    let scale = wide / pageSize.width
+    var w = (region.width * pageSize.width * scale).rounded(.up)
+    var h = (region.height * pageSize.height * scale).rounded(.up)
+    guard w.isFinite, h.isFinite else { return nil }
+    if w * h > maxRegionPixels {
+      let factor = (maxRegionPixels / (w * h)).squareRoot()
+      guard factor.isFinite, factor > 0 else { return nil }
+      w = max((w * factor).rounded(.down), 1)
+      h = max((h * factor).rounded(.down), 1)
+      // An extreme aspect ratio leaves one side lifted to 1 and the product
+      // still over the cap: shrink the larger side in closed form.
+      if w * h > maxRegionPixels {
+        if w >= h {
+          w = max((maxRegionPixels / h).rounded(.down), 1)
+        } else {
+          h = max((maxRegionPixels / w).rounded(.down), 1)
+        }
+      }
+    }
+    return CGSize(width: max(w, 1), height: max(h, 1))
+  }
+
+  /// PNG bytes of [region] of [page], with the whole page [pageWidth] pixels
+  /// wide (within the caps of `regionRenderSize`), or nil when it fails.
+  static func renderRegionPNG(page: PDFPage, pageWidth: Int, region: CGRect) -> Data? {
+    let display = displaySize(of: page)
+    guard let size = regionRenderSize(pageSize: display, pageWidth: pageWidth, region: region)
+    else { return nil }
+    guard let (bitmap, cgContext) = makeBitmap(size: size) else { return nil }
+    // Context is bottom-left origin: scale the region to the bitmap, then move
+    // its bottom-left corner to the origin. As in `renderPNG`, `draw(with:to:)`
+    // already maps the media box to the rotated display space; do not apply
+    // `transform(for:)` on top.
+    cgContext.saveGState()
+    cgContext.scaleBy(
+      x: size.width / (region.width * display.width),
+      y: size.height / (region.height * display.height))
+    cgContext.translateBy(x: -region.minX * display.width, y: -(1 - region.maxY) * display.height)
+    page.draw(with: .mediaBox, to: cgContext)
+    cgContext.restoreGState()
+    return bitmap.representation(using: .png, properties: [:])
+  }
+
+  /// An opaque white RGBA bitmap of exactly [size] pixels and a context
+  /// drawing into it.
+  private static func makeBitmap(size: CGSize) -> (NSBitmapImageRep, CGContext)? {
+    // Exactly w x h pixels, whatever the screen scale: sizes are in pixels.
     guard
       let bitmap = NSBitmapImageRep(
         bitmapDataPlanes: nil,
-        pixelsWide: pixelsWide,
-        pixelsHigh: pixelsHigh,
+        pixelsWide: Int(size.width),
+        pixelsHigh: Int(size.height),
         bitsPerSample: 8,
         samplesPerPixel: 4,
         hasAlpha: true,
@@ -383,11 +478,21 @@ final class PdfPlugin: NSObject, FlutterPlugin {
       let graphics = NSGraphicsContext(bitmapImageRep: bitmap)
     else { return nil }
     bitmap.size = size
-
     let cgContext = graphics.cgContext
     // A PDF page with no background stays white, not transparent.
     cgContext.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
     cgContext.fill(CGRect(origin: .zero, size: size))
+    return (bitmap, cgContext)
+  }
+
+  /// PNG bytes of [page], [requestedWidth] pixels wide (within the caps of
+  /// `renderSize`), drawn straight into the bitmap with no intermediate image.
+  static func renderPNG(page: PDFPage, requestedWidth: Int) -> Data? {
+    let display = displaySize(of: page)
+    guard let size = renderSize(pageSize: display, requestedWidth: requestedWidth) else {
+      return nil
+    }
+    guard let (bitmap, cgContext) = makeBitmap(size: size) else { return nil }
     // The context is bottom-left origin, like PDF space, so the page comes out
     // upright. Scale display points to pixels. `draw(with:to:)` itself maps the
     // media box to the rotated, origin-normalised display space; applying

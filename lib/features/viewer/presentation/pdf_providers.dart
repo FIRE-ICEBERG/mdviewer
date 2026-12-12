@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
@@ -29,6 +30,15 @@ Future<Result<PdfDocument>> pdfDocument(Ref ref, DocumentSource source) async {
 /// One page to render: which document, which page, and how wide in pixels.
 typedef PdfPageRequest = ({DocumentSource source, int page, int width});
 
+/// One part of a page at full resolution: `region` is in fractions of the
+/// page, and `width` is the width of the whole page in pixels.
+typedef PdfDetailRequest = ({
+  DocumentSource source,
+  int page,
+  int width,
+  Rect region,
+});
+
 /// PNG bytes of one rendered page.
 ///
 /// Auto-disposed with no cache of its own: a page scrolled out of the lazy
@@ -39,6 +49,26 @@ Future<Uint8List> pdfPage(Ref ref, PdfPageRequest request) async {
   final document = await ref.watch(pdfDocumentProvider(request.source).future);
   if (document case Ok(:final value)) {
     return await value.renderPage(request.page, width: request.width);
+  }
+  throw StateError('The PDF is not open.');
+}
+
+Duration? _noRetry(int retryCount, Object error) => null;
+
+/// PNG bytes of one region of a page, rendered at full resolution.
+///
+/// Auto-disposed like [pdfPage]: a region that is no longer on screen
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
+@Riverpod(retry: _noRetry)
+Future<Uint8List> pdfPageDetail(Ref ref, PdfDetailRequest request) async {
+  final document = await ref.watch(pdfDocumentProvider(request.source).future);
+  if (document case Ok(:final value)) {
+    return await value.renderPage(
+      request.page,
+      width: request.width,
+      region: request.region,
+    );
   }
   throw StateError('The PDF is not open.');
 }
