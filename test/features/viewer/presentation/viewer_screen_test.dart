@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -208,6 +209,52 @@ void main() {
       await pinch(tester, by: 0.2);
 
       expect(storedScale(tester), AppSettings.minFontScale);
+    });
+
+    Future<void> trackpad(
+      WidgetTester tester, {
+      double scale = 1,
+      Offset pan = Offset.zero,
+    }) async {
+      final center = tester.getCenter(find.byType(DocumentView));
+      final g = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      await g.panZoomStart(center);
+      await g.panZoomUpdate(center, scale: scale, pan: pan);
+      await g.panZoomEnd();
+      await tester.pump();
+    }
+
+    testWidgets('a trackpad pinch enlarges the text without re-parsing', (
+      tester,
+    ) async {
+      var loads = 0;
+      await pumpViewer(tester, () async {
+        loads++;
+        return Ok(parseMarkdown('Hello\n'));
+      });
+
+      await trackpad(tester, scale: 1.5);
+
+      expect(storedScale(tester), greaterThan(1));
+      expect(loads, 1);
+    });
+
+    testWidgets('a trackpad pinch-in stops at the smallest text size', (
+      tester,
+    ) async {
+      await pumpViewer(tester, () async => Ok(parseMarkdown('Hello\n')));
+
+      await trackpad(tester, scale: 0.2);
+
+      expect(storedScale(tester), AppSettings.minFontScale);
+    });
+
+    testWidgets('a two-finger trackpad scroll does not resize', (tester) async {
+      await pumpViewer(tester, () async => Ok(parseMarkdown('Hello\n')));
+
+      await trackpad(tester, pan: const Offset(0, -200));
+
+      expect(storedScale(tester), 1);
     });
 
     testWidgets('a one-finger drag scrolls instead of resizing', (
