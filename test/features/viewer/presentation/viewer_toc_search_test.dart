@@ -240,7 +240,7 @@ void main() {
 
       for (final partial in ['c', 'ca', 'cat']) {
         await tester.enterText(find.byType(TextField), partial);
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
         expectMarked(tester);
       }
       await tester.pump(DocumentSearch.debounce);
