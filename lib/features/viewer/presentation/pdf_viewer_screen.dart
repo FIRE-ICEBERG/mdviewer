@@ -285,10 +285,13 @@ class _PageItem extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: gap),
         child: AspectRatio(
           aspectRatio: size.width / size.height,
-          // ponytail: pages are rendered at the zoomed width, capped at
-          // 2048 px, so the zoom commands stay sharp. Only a pinch here
-          // enlarges that bitmap, and blurs past about 2x; re-render at the
-          // pinched scale if that matters.
+          // ponytail: pages are rendered at the zoomed width in device
+          // pixels, capped at 2048 px (_PageList.maxRenderWidth). Below the
+          // cap the zoom commands stay sharp. Past it they only enlarge the
+          // bitmap and soften it: a 1280 pt window on a 2x display is
+          // already past it at fit width. A pinch here enlarges the bitmap
+          // as well. Render only the visible part of a page, at full
+          // resolution, if readers need sharper text.
           child: InteractiveViewer(
             maxScale: 4,
             child: ColoredBox(color: Colors.white, child: page),
