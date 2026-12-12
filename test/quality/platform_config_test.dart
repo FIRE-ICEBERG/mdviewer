@@ -241,6 +241,19 @@ void main() {
     });
   });
 
+  group('macOS PDF channel', () {
+    test('macOS PDF limits match Dart', () {
+      final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
+      final dart = File(
+        'lib/features/viewer/presentation/pdf_viewer_screen.dart',
+      ).readAsStringSync();
+
+      expect(dart, contains('static const int maxRenderWidth = 2048;'));
+      expect(swift, contains('maxRenderWidth = 2048'));
+      expect(swift, contains('maxRenderHeight: CGFloat = 4096'));
+    });
+  });
+
   group('Android release build', () {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
 

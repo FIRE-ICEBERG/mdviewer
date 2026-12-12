@@ -18,6 +18,7 @@ class MainFlutterWindow: NSWindow {
     }
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    PdfPlugin.register(with: flutterViewController.registrar(forPlugin: "Pdf"))
 
     super.awakeFromNib()
   }
