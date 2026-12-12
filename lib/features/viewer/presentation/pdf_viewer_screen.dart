@@ -6,6 +6,7 @@ import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
+import 'package:mdviewer/features/viewer/domain/pdf_detail.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
@@ -219,7 +220,7 @@ class _PageList extends ConsumerWidget {
 
   /// Widest bitmap the native side is asked for, in pixels. Keeps the memory
   /// of a page at roughly one screenful even on very dense displays.
-  static const int maxRenderWidth = 2048;
+  static const int maxRenderWidth = pdfMaxRenderWidth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -326,11 +326,17 @@ void main() {
   group('macOS PDF channel', () {
     test('macOS PDF limits match Dart', () {
       final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();
-      final dart = File(
+      final screen = File(
         'lib/features/viewer/presentation/pdf_viewer_screen.dart',
       ).readAsStringSync();
+      final detail = File('lib/features/viewer/domain/pdf_detail.dart')
+          .readAsStringSync();
 
-      expect(dart, contains('static const int maxRenderWidth = 2048;'));
+      expect(detail, contains('const int pdfMaxRenderWidth = 2048;'));
+      expect(
+        screen,
+        contains('static const int maxRenderWidth = pdfMaxRenderWidth;'),
+      );
       expect(swift, contains('maxRenderWidth = 2048'));
       expect(swift, contains('maxRenderHeight: CGFloat = 4096'));
     });
