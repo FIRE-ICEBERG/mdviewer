@@ -287,6 +287,159 @@ void main() {
       expect(first.region.bottom, 1);
     }, variant: macOS);
 
+    Rect layerFraction(WidgetTester tester) {
+      final page = tester.getRect(find.byType(AspectRatio).first);
+      final layer = tester.getRect(find.byKey(const Key('pdf-detail')));
+      return Rect.fromLTRB(
+        (layer.left - page.left) / page.width,
+        (layer.top - page.top) / page.height,
+        (layer.right - page.left) / page.width,
+        (layer.bottom - page.top) / page.height,
+      );
+    }
+
+    // Lets images decode: that needs the real event loop, not the fake clock.
+    Future<void> decode(WidgetTester tester) async {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+    }
+
+    final served = <Uint8List>[];
+    Future<Uint8List> recordFresh(PdfDetailRequest request) async {
+      detailRequests.add(request);
+      final bytes = Uint8List.fromList(onePng);
+      served.add(bytes);
+      return bytes;
+    }
+
+    setUp(served.clear);
+
+    Future<void> dragList(WidgetTester tester, double dy) async {
+      await tester.drag(find.byType(BlockList), Offset(0, -dy));
+      await rest(tester);
+    }
+
+    testWidgets('an old layer keeps its own region until the new one decodes', (
+      tester,
+    ) async {
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(20)),
+        detail: recordFresh,
+      );
+      await rest(tester);
+      await tester.pumpAndSettle();
+      final oldRegion = detailRequests.single.region;
+      expect(layerFraction(tester).bottom, closeTo(oldRegion.bottom, 0.001));
+
+      detailRequests.clear();
+      await dragList(tester, 300);
+      await tester.pumpAndSettle();
+      final newRegion = detailRequests.where((r) => r.page == 0).last.region;
+      expect(newRegion.bottom, greaterThan(oldRegion.bottom));
+      // The new bitmap has not decoded: the old one stays in its old place
+      // instead of being stretched over the new region.
+      expect(layerFraction(tester).bottom, closeTo(oldRegion.bottom, 0.001));
+
+      await decode(tester);
+      expect(layerFraction(tester).bottom, closeTo(newRegion.bottom, 0.001));
+    }, variant: macOS);
+
+    testWidgets('a replaced layer leaves the image cache', (tester) async {
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(20)),
+        detail: recordFresh,
+      );
+      await rest(tester);
+      await tester.pumpAndSettle();
+      final first = served.first;
+      final key = await MemoryImage(first).obtainKey(ImageConfiguration.empty);
+      expect(tester.binding.imageCache.statusForKey(key).tracked, isTrue);
+
+      await dragList(tester, 300);
+      await tester.pumpAndSettle();
+      await decode(tester);
+
+      expect(tester.binding.imageCache.statusForKey(key).tracked, isFalse);
+    }, variant: macOS);
+
+    testWidgets('a nudge inside the shown layer asks for nothing', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)), detail: record);
+      await rest(tester);
+      final before = tester.getRect(find.byType(AspectRatio).first).top;
+      detailRequests.clear();
+      // The shown region reaches 0.59375 * 1035 = 614 px down the page; the
+      // view's bottom edge starts at 532 px and may move by up to 82 px
+      // before the visible part passes it. The margin would ask again
+      // after a scroll of about 25 px.
+      await dragList(tester, 90);
+      final moved = before - tester.getRect(find.byType(AspectRatio).first).top;
+      expect(moved, inInclusiveRange(40, 80));
+      expect(detailRequests, isEmpty);
+    }, variant: macOS);
+
+    testWidgets('one render in flight; the latest wanted region follows', (
+      tester,
+    ) async {
+      final gate = Completer<Uint8List>();
+      var first = true;
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(20)),
+        detail: (request) {
+          detailRequests.add(request);
+          if (first) {
+            first = false;
+            return gate.future;
+          }
+          return Future.value(onePng);
+        },
+      );
+      await rest(tester);
+      expect(detailRequests, hasLength(1));
+
+      await dragList(tester, 600);
+      await dragList(tester, 300);
+      // The first render is still held: nothing else reached the renderer.
+      expect(detailRequests, hasLength(1));
+
+      gate.complete(onePng);
+      await rest(tester);
+      await tester.pumpAndSettle();
+      final started = detailRequests.skip(1).toList();
+      expect(started, isNotEmpty);
+      // None of them is the held page-0 region again, and the page that now
+      // fills the view got its layer.
+      expect(started.map((r) => r.page), contains(1));
+      expect(
+        detailRequests.map((r) => (r.page, r.region)).toSet(),
+        hasLength(detailRequests.length),
+      );
+    }, variant: macOS);
+
+    testWidgets('a pixel ratio change at rest asks again at the new width', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(3)), detail: record);
+      await rest(tester);
+      expect(detailRequests.map((r) => r.width).toSet(), {2400});
+      detailRequests.clear();
+
+      // Same 800x600 logical size on a 4x display: 3200 px wanted.
+      tester.view
+        ..devicePixelRatio = 4
+        ..physicalSize = const Size(3200, 2400);
+      addTearDown(tester.view.reset);
+      await rest(tester);
+
+      expect(detailRequests.map((r) => r.width).toSet(), {3200});
+    }, variant: macOS);
+
     testWidgets('no layer when the page bitmap is already sharp', (
       tester,
     ) async {

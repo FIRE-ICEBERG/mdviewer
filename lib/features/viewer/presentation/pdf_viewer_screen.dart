@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
@@ -12,6 +12,7 @@ import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/domain/pdf_detail.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_detail_scheduler.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_rest_signal.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
@@ -36,6 +37,23 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   /// Tells the pages when scrolling and zooming have stopped, so they ask
   /// for a sharp layer only then.
   final _rest = PdfRestSignal();
+
+  /// Starts the sharp renders of this document one at a time.
+  late final PdfDetailScheduler _detail;
+
+  @override
+  void initState() {
+    super.initState();
+    _detail = PdfDetailScheduler(
+      (request, onChange) => ref
+          .listenManual(
+            pdfPageDetailProvider(request),
+            (_, next) => onChange(next),
+            fireImmediately: true,
+          )
+          .close,
+    );
+  }
 
   /// 1-based page shown in the app bar: the page that takes up most of the
   /// list. A notifier, so scrolling rebuilds the counter and not the pages.
@@ -70,6 +88,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
 
   @override
   void dispose() {
+    _detail.dispose();
     _rest.dispose();
     _page.dispose();
     _horizontal.dispose();
@@ -216,6 +235,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
               controller: _listController,
               horizontal: _horizontal,
               rest: _rest,
+              detail: _detail,
               onPageChanged: (index) => _page.value = index + 1,
             ),
           ),
@@ -234,6 +254,7 @@ class _PageList extends ConsumerStatefulWidget {
     required this.controller,
     required this.horizontal,
     required this.rest,
+    required this.detail,
     required this.onPageChanged,
   });
 
@@ -242,6 +263,7 @@ class _PageList extends ConsumerStatefulWidget {
   final BlockListController controller;
   final ScrollController horizontal;
   final PdfRestSignal rest;
+  final PdfDetailScheduler detail;
 
   /// Called with the 0-based page that takes up most of the list.
   final ValueChanged<int> onPageChanged;
@@ -255,13 +277,14 @@ class _PageList extends ConsumerStatefulWidget {
 }
 
 class _PageListState extends ConsumerState<_PageList> {
-  Size? _lastSize;
+  (Size, double)? _lastLayout;
 
-  /// A new window size moves every page, so it counts as movement.
-  void _noteSize(Size size) {
-    if (_lastSize == size) return;
-    final first = _lastSize == null;
-    _lastSize = size;
+  /// A new window size or pixel ratio moves or redraws every page, so it
+  /// counts as movement.
+  void _noteLayout(Size size, double dpr) {
+    if (_lastLayout == (size, dpr)) return;
+    final first = _lastLayout == null;
+    _lastLayout = (size, dpr);
     if (first) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.rest.moved();
@@ -276,7 +299,7 @@ class _PageListState extends ConsumerState<_PageList> {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        _noteSize(constraints.biggest);
+        _noteLayout(constraints.biggest, dpr);
         final pagesWidth = constraints.maxWidth * zoom;
         // Rendered no wider than the zoomed page, the same idea as the image
         // decode cap in md_image.dart, applied before any bytes cross the
@@ -310,6 +333,7 @@ class _PageListState extends ConsumerState<_PageList> {
                     request: (source: source, page: index, width: width),
                     detailWidth: detailWidth,
                     rest: widget.rest,
+                    detail: widget.detail,
                     size: document.pageSizes[index],
                     pageCount: document.pageCount,
                     gap: 4 * zoom,
@@ -329,6 +353,7 @@ class _PageItem extends ConsumerStatefulWidget {
     required this.request,
     required this.detailWidth,
     required this.rest,
+    required this.detail,
     required this.size,
     required this.pageCount,
     required this.gap,
@@ -339,6 +364,7 @@ class _PageItem extends ConsumerStatefulWidget {
   /// Width in device pixels that the zoomed page wants (`pdf_detail.dart`).
   final int detailWidth;
   final PdfRestSignal rest;
+  final PdfDetailScheduler detail;
   final PdfPageSize size;
   final int pageCount;
 
@@ -352,16 +378,19 @@ class _PageItem extends ConsumerStatefulWidget {
 class _PageItemState extends ConsumerState<_PageItem> {
   final GlobalKey _pageKey = GlobalKey();
 
-  /// The region last asked for, at the width it was asked for.
-  PdfDetailRequest? _detail;
+  /// The sharp layer on show, with its decoded-image key.
+  ({PdfDetailLayer layer, ImageProvider image})? _shown;
 
-  /// The last region that finished loading.
-  ({PdfDetailRequest request, Uint8List bytes})? _shown;
+  /// The layer being decoded before it replaces [_shown].
+  PdfDetailLayer? _decoding;
+
+  int get _page => widget.request.page;
 
   @override
   void initState() {
     super.initState();
     widget.rest.addListener(_onRest);
+    widget.detail.addListener(_onLayer);
     // Built after the pages came to rest, e.g. a slow document open.
     if (widget.rest.atRest) _scheduleDetail();
   }
@@ -369,6 +398,9 @@ class _PageItemState extends ConsumerState<_PageItem> {
   @override
   void dispose() {
     widget.rest.removeListener(_onRest);
+    widget.detail.removeListener(_onLayer);
+    widget.detail.want(_page, null);
+    unawaited(_shown?.image.evict());
     super.dispose();
   }
 
@@ -392,32 +424,61 @@ class _PageItemState extends ConsumerState<_PageItem> {
       wantedWidth: widget.detailWidth,
       baseWidth: pdfBaseRenderWidth(widget.size, widget.request.width),
     );
-    final region = wanted ? _visibleRegion() : null;
-    final next = region == null
+    final geometry = wanted ? _geometry() : null;
+    final region = geometry == null
         ? null
-        : (
-            source: widget.request.source,
-            page: widget.request.page,
-            width: widget.detailWidth,
-            region: region,
+        : pdfBoundedDetailRegion(
+            page: geometry.page,
+            visible: geometry.visible,
+            pageWidth: widget.detailWidth,
           );
-    if (next == _detail) return;
+    if (geometry == null || region == null) {
+      widget.detail.want(_page, null);
+      _dropShown();
+      return;
+    }
+    // A layer that already covers what is on screen is enough: the margin
+    // only exists to hide small scrolls.
+    final shown = _shown?.layer.request;
+    final needed = pdfDetailRegion(
+      page: geometry.page,
+      visible: geometry.visible,
+      margin: 0,
+    );
+    if (shown != null &&
+        needed != null &&
+        shown.width == widget.detailWidth &&
+        pdfRegionCovers(shown.region, needed)) {
+      widget.detail.want(_page, shown);
+      return;
+    }
+    widget.detail.want(_page, (
+      source: widget.request.source,
+      page: _page,
+      width: widget.detailWidth,
+      region: region,
+    ));
+  }
+
+  void _dropShown() {
+    final shown = _shown;
+    if (shown == null) return;
+    unawaited(shown.image.evict());
     setState(() {
-      _detail = next;
-      if (next == null) _shown = null;
+      _shown = null;
+      _decoding = null;
     });
   }
 
-  /// The part of the page inside every scroller around it, in fractions of
-  /// the page, or null when none of it shows.
-  Rect? _visibleRegion() {
+  /// A page and the area every scroller around it shows, in global
+  /// coordinates, or null when the page is not laid out.
+  ({Rect page, Rect visible})? _geometry() {
     final context = _pageKey.currentContext;
     if (context == null) return null;
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final page = box.localToGlobal(Offset.zero) & box.size;
-    // The area every scroller around the page shows; pdfDetailRegion clips
-    // it to the page after widening it by its margin.
+    // pdfDetailRegion widens this by its margin and clips it to the page.
     var visible = Rect.largest;
     // The list and the horizontal scroller.
     for (
@@ -434,26 +495,47 @@ class _PageItemState extends ConsumerState<_PageItem> {
       );
     }
     if (visible.isEmpty) return null;
-    return pdfDetailRegion(page: page, visible: visible);
+    return (page: page, visible: visible);
+  }
+
+  /// A new layer came in for this page. Within the same width it replaces the
+  /// one on show only once it has decoded: until then the old bitmap would be
+  /// stretched over the new region.
+  void _onLayer() {
+    final layer = widget.detail.layer(_page);
+    final current = _shown;
+    if (layer == null || layer == current?.layer || layer == _decoding) return;
+    final image = MemoryImage(layer.bytes);
+    if (current == null || current.layer.request.width != layer.request.width) {
+      if (current != null) unawaited(current.image.evict());
+      setState(() => _shown = (layer: layer, image: image));
+      return;
+    }
+    _decoding = layer;
+    unawaited(
+      precacheImage(image, context, onError: (_, _) {}).then((_) {
+        if (!mounted || _decoding != layer) {
+          unawaited(image.evict());
+          return;
+        }
+        final old = _shown;
+        setState(() {
+          _decoding = null;
+          _shown = (layer: layer, image: image);
+        });
+        if (old != null) unawaited(old.image.evict());
+      }),
+    );
   }
 
   /// The sharp layer, or null. A layer is shown only at the width it was
   /// rendered for: after a zoom it would be the wrong size.
   Widget? _buildLayer() {
-    final detail = _detail;
-    if (detail == null || detail.width != widget.detailWidth) {
-      _shown = null;
-      return null;
-    }
-    final loaded = ref.watch(pdfPageDetailProvider(detail));
-    if (loaded case AsyncData(:final value)) {
-      _shown = (request: detail, bytes: value);
-    }
     final shown = _shown;
-    if (shown == null || shown.request.width != widget.detailWidth) {
+    if (shown == null || shown.layer.request.width != widget.detailWidth) {
       return null;
     }
-    final region = shown.request.region;
+    final region = shown.layer.request.region;
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -467,8 +549,8 @@ class _PageItemState extends ConsumerState<_PageItem> {
                 region.width * w,
                 region.height * h,
               ),
-              child: Image.memory(
-                shown.bytes,
+              child: Image(
+                image: shown.image,
                 key: const Key('pdf-detail'),
                 fit: BoxFit.fill,
                 gaplessPlayback: true,
