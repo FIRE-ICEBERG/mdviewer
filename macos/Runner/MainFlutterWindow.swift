@@ -9,13 +9,14 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     minSize = NSSize(width: 480, height: 600)
-    // Only the very first launch gets a default size; afterwards AppKit
-    // restores the user's own window frame.
-    if !UserDefaults.standard.bool(forKey: "folio.didSizeFirstWindow") {
-      UserDefaults.standard.set(true, forKey: "folio.didSizeFirstWindow")
+    // Restore the frame the user left; the very first launch gets a default
+    // size. The autosave name keeps it from then on, whether or not AppKit's
+    // own state restoration runs.
+    if !setFrameUsingName("FolioMain") {
       setContentSize(NSSize(width: 1280, height: 800))
       center()
     }
+    setFrameAutosaveName("FolioMain")
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     PdfPlugin.register(with: flutterViewController.registrar(forPlugin: "Pdf"))
