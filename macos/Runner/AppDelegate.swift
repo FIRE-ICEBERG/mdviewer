@@ -30,10 +30,19 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
     FileManager.default.temporaryDirectory.appendingPathComponent("incoming")
   }
 
+  /// Copies run here, one at a time, so a slow volume never blocks the UI
+  /// and documents keep the order they arrived in.
+  private let importQueue = DispatchQueue(label: "xyz.agle.mdviewer/incoming")
+
+  /// The app's own container, which no handed-over file may be inside. Tests
+  /// replace it because a sandboxed test host keeps its temporary files there.
+  var container: String? = canonicalPath(NSHomeDirectory())
+
+  // `eventSink` and `pending` are touched only on the main thread.
   private var eventSink: FlutterEventSink?
 
   /// Documents that arrived before Dart asked for them.
-  private var pending: [[String: Any]] = []
+  private(set) var pending: [[String: Any]] = []
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let instance = IncomingFilesPlugin()
@@ -68,22 +77,31 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
     return nil
   }
 
-  /// Returns whether any of the URLs was a file for this app.
+  /// Returns whether any of the URLs was a file for this app. The copies
+  /// happen on [importQueue]; each outcome is delivered on main, in order.
   func handleOpen(_ urls: [URL]) -> Bool {
     let files = urls.filter(\.isFileURL)
     for url in files {
-      let payload = importFile(at: url)
-      if let eventSink {
-        eventSink(payload)
-      } else {
-        pending.append(payload)
+      importQueue.async {
+        let payload = self.importFile(at: url)
+        DispatchQueue.main.async { self.deliver(payload) }
       }
     }
     return !files.isEmpty
   }
 
+  /// Main thread only. Sends to Dart, or keeps it until Dart listens.
+  private func deliver(_ payload: [String: Any]) {
+    if let eventSink {
+      eventSink(payload)
+    } else {
+      pending.append(payload)
+    }
+  }
+
   /// Copies the document into the app's temporary directory, unless it is
-  /// over the size limit, and describes the outcome for Dart.
+  /// over the size limit, and describes the outcome for Dart. Runs on
+  /// [importQueue]; security-scoped access starts and ends inside it.
   private func importFile(at url: URL) -> [String: Any] {
     let name = Self.displayName(url.lastPathComponent)
     let unreadable: [String: Any] = ["name": name, "unreadable": true]
@@ -95,7 +113,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
       // Open first, then judge what was actually opened. Checking the path
       // and opening it afterwards would leave a gap in which the path could
       // be swapped for a link to somewhere else.
-      guard let input = Self.openRegularFile(at: url) else { return unreadable }
+      guard let input = Self.openRegularFile(at: url, container: container) else { return unreadable }
       defer { try? input.close() }
       var info = stat()
       guard fstat(input.fileDescriptor, &info) == 0 else { return unreadable }

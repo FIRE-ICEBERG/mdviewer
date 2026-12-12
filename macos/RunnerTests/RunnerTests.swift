@@ -94,6 +94,54 @@ struct RunnerTests {
     #expect(IncomingFilesPlugin.openRegularFile(at: URL(fileURLWithPath: "/nonexistent/folio")) == nil)
   }
 
+  @Test func testRejectsFileReachedThroughLinkIntoContainer() throws {
+    let a = FileManager.default.temporaryDirectory
+      .appendingPathComponent("folio-test-" + UUID().uuidString)
+    let b = FileManager.default.temporaryDirectory
+      .appendingPathComponent("folio-test-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: a, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: b, withIntermediateDirectories: true)
+    defer {
+      try? FileManager.default.removeItem(at: a)
+      try? FileManager.default.removeItem(at: b)
+    }
+    let doc = a.appendingPathComponent("doc.md")
+    try Data("x".utf8).write(to: doc)
+    let link = b.appendingPathComponent("link.md")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: doc)
+    let containerA = try #require(realpath(a.path, nil).map { String(cString: $0) })
+    let containerB = try #require(realpath(b.path, nil).map { String(cString: $0) })
+    #expect(IncomingFilesPlugin.openRegularFile(at: link, container: containerA) == nil)
+    #expect(IncomingFilesPlugin.openRegularFile(at: doc, container: containerB) != nil)
+  }
+
+  @MainActor
+  @Test func testDeliversPayloadsInOrderOffMain() async throws {
+    let first = try Self.makeSource(bytes: 3)
+    let second = try Self.makeSource(bytes: 4)
+    defer {
+      try? FileManager.default.removeItem(at: first.2)
+      try? FileManager.default.removeItem(at: second.2)
+    }
+    let plugin = IncomingFilesPlugin()
+    plugin.container = "/nonexistent-container"
+    let one = first.0.deletingLastPathComponent().appendingPathComponent("one.md")
+    let two = second.0.deletingLastPathComponent().appendingPathComponent("two.md")
+    try FileManager.default.moveItem(at: first.0, to: one)
+    try FileManager.default.moveItem(at: second.0, to: two)
+
+    #expect(plugin.handleOpen([one, two]))
+    // Delivery goes through DispatchQueue.main.async and this test holds
+    // main, so nothing can have been delivered yet.
+    #expect(plugin.pending.isEmpty)
+
+    for _ in 0..<200 where plugin.pending.count < 2 {
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    #expect(plugin.pending.map { $0["name"] as? String } == ["one.md", "two.md"])
+    #expect(plugin.pending.allSatisfy { $0["path"] is String })
+  }
+
   private static func makeSource(bytes: Int) throws -> (URL, URL, URL) {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("folio-test-" + UUID().uuidString)
