@@ -1,7 +1,10 @@
 // Store screenshots. Not part of `flutter test`; run through
 // tool/store_screenshots/capture.sh, which passes LOCALE and SHOT_DIR.
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -23,6 +26,14 @@ void main() {
     binding.platformDispatcher
       ..localesTestValue = [const Locale(_locale)]
       ..platformBrightnessTestValue = Brightness.light;
+    if (Platform.isMacOS) {
+      // The test binding pins the view to 800x600 at 1x; use the real window
+      // size (1280x800 points) at Retina density: 2560x1600 pixels.
+      tester.view
+        ..physicalSize = const Size(2560, 1600)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+    }
     await app.main();
     // Android captures the Flutter surface only after converting it once.
     if (Platform.isAndroid) await binding.convertFlutterSurfaceToImage();
@@ -46,7 +57,12 @@ void main() {
 
     Future<void> shot(String name) async {
       await _settle(tester);
-      await binding.takeScreenshot('${_locale}_$name');
+      final key = '${_locale}_$name';
+      if (Platform.isMacOS) {
+        await _captureMacOS(tester, binding, key);
+      } else {
+        await binding.takeScreenshot(key);
+      }
     }
 
     await shot('1_library');
@@ -84,4 +100,31 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.pumpAndSettle();
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
+}
+
+/// The macOS integration_test plugin has no `captureScreenshot`, so render the
+/// root layer to a PNG and hand it to the driver through `reportData`, which
+/// writes it to disk (test_driver/integration_test.dart).
+Future<void> _captureMacOS(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  String name,
+) async {
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer! as OffsetLayer;
+  // The root layer already carries the device-pixel-ratio transform, so its
+  // bounds are physical pixels and the image is taken at 1x.
+  final ratio = view.flutterView.devicePixelRatio;
+  final image = await tester.runAsync(
+    () => layer.toImage(Offset.zero & (view.size * ratio)),
+  );
+  final bytes = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.png),
+  );
+  image!.dispose();
+  final data = binding.reportData ??= <String, dynamic>{};
+  final shots =
+      (data['macos_screenshots'] ??= <String, dynamic>{})
+          as Map<String, dynamic>;
+  shots[name] = base64Encode(bytes!.buffer.asUint8List());
 }
