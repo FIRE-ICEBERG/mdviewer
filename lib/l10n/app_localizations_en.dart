@@ -231,5 +231,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuActualSize => 'Actual Size';
 
   @override
+  String get menuClose => 'Close';
+
+  @override
+  String get menuSettings => 'Settings…';
+
+  @override
+  String get menuHelp => 'Help';
+
+  @override
+  String get menuSupport => 'Folio Support';
+
+  @override
   String get menuWindow => 'Window';
 }

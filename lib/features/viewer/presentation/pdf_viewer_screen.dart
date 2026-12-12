@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
@@ -29,6 +30,16 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   /// ponytail: updated only by jumps, not by scrolling; wire it to the first
   /// visible item if readers miss that.
   int _page = 1;
+
+  // Kept in a field: Actions notifies its dependents when the map changes.
+  late final Map<Type, Action<Intent>> _actions = {
+    CloseDocumentIntent: CallbackAction<CloseDocumentIntent>(
+      onInvoke: (_) {
+        Navigator.of(context).maybePop();
+        return null;
+      },
+    ),
+  };
 
   Future<void> _askForPage(int pageCount) async {
     final l10n = AppLocalizations.of(context);
@@ -75,6 +86,24 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       AsyncData(value: Ok(:final value)) => value,
       _ => null,
     };
+    // The menu bar sends commands to the primary focus. A pushed route's
+    // focus scope sits above this widget, so the Actions go above an
+    // autofocused Focus: the primary focus is then always below them.
+    return Actions(
+      actions: _actions,
+      child: Focus(
+        autofocus: true,
+        child: _buildScreen(l10n, source, loaded, document),
+      ),
+    );
+  }
+
+  Widget _buildScreen(
+    AppLocalizations l10n,
+    DocumentSource source,
+    AsyncValue<Result<PdfDocument>> loaded,
+    PdfDocument? document,
+  ) {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       appBar: AppBar(

@@ -10,9 +10,21 @@ import 'package:mdviewer/l10n/app_localizations.dart';
 ///
 /// Other platforms have no menu bar, so [child] is returned as is.
 class AppMenuBar extends ConsumerWidget {
-  const new({required this.onOpen, required this.child, super.key});
+  const new({
+    required this.onOpen,
+    required this.onSettings,
+    required this.onSupport,
+    required this.onCloseWindow,
+    required this.child,
+    super.key,
+  });
 
   final VoidCallback onOpen;
+  final VoidCallback onSettings;
+  final VoidCallback onSupport;
+
+  /// Closes the window when no screen handles Close.
+  final VoidCallback onCloseWindow;
   final Widget child;
 
   static const double _step = 0.1;
@@ -57,8 +69,20 @@ class AppMenuBar extends ConsumerWidget {
         PlatformMenu(
           label: l10n.appTitle,
           menus: [
+            ?_group([PlatformProvidedMenuItemType.about]),
+            PlatformMenuItemGroup(
+              members: [
+                PlatformMenuItem(
+                  label: l10n.menuSettings,
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.comma,
+                    meta: true,
+                  ),
+                  onSelected: onSettings,
+                ),
+              ],
+            ),
             for (final group in const [
-              [PlatformProvidedMenuItemType.about],
               [PlatformProvidedMenuItemType.servicesSubmenu],
               [
                 PlatformProvidedMenuItemType.hide,
@@ -80,6 +104,16 @@ class AppMenuBar extends ConsumerWidget {
                 meta: true,
               ),
               onSelected: onOpen,
+            ),
+            PlatformMenuItem(
+              label: l10n.menuClose,
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyW,
+                meta: true,
+              ),
+              onSelected: () {
+                if (!sendToFocus(const CloseDocumentIntent())) onCloseWindow();
+              },
             ),
           ],
         ),
@@ -150,6 +184,12 @@ class AppMenuBar extends ConsumerWidget {
             PlatformProvidedMenuItemType.minimizeWindow,
             PlatformProvidedMenuItemType.zoomWindow,
           ]),
+        ),
+        PlatformMenu(
+          label: l10n.menuHelp,
+          menus: [
+            PlatformMenuItem(label: l10n.menuSupport, onSelected: onSupport),
+          ],
         ),
       ],
       child: child,

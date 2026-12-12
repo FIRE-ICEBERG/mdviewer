@@ -106,5 +106,9 @@
   "menuLargerText": "Larger Text",
   "menuSmallerText": "Smaller Text",
   "menuActualSize": "Actual Size",
+  "menuClose": "Close",
+  "menuSettings": "Settings…",
+  "menuHelp": "Help",
+  "menuSupport": "Folio Support",
   "menuWindow": "Window"
 }

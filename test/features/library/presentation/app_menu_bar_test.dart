@@ -2,9 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/menu_intents.dart';
+import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
+import 'package:mdviewer/features/library/presentation/library_screen.dart';
 import 'package:mdviewer/features/settings/domain/app_settings.dart';
 import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
+import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
+import 'package:mdviewer/features/viewer/domain/document_parser.dart';
+import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
+import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -33,14 +39,21 @@ Future<List<int>> _pump(
   final opened = [0];
   await pumpApp(
     tester,
-    AppMenuBar(onOpen: () => opened[0]++, child: const SizedBox()),
+    AppMenuBar(
+      onOpen: () => opened[0]++,
+      onSettings: () {},
+      onSupport: () {},
+      onCloseWindow: () {},
+      child: const SizedBox(),
+    ),
     preferences: preferences,
   );
   return opened;
 }
 
-List<PlatformMenuItem> _menus(WidgetTester tester) =>
-    tester.widget<PlatformMenuBar>(find.byType(PlatformMenuBar)).menus;
+List<PlatformMenuItem> _menus(WidgetTester tester) => tester
+    .widget<PlatformMenuBar>(find.byType(PlatformMenuBar, skipOffstage: false))
+    .menus;
 
 PlatformMenuItem _item(WidgetTester tester, String menu, String label) {
   final top = _menus(tester).firstWhere((m) => m.label == menu);
@@ -119,6 +132,9 @@ void main() {
       tester,
       AppMenuBar(
         onOpen: () {},
+        onSettings: () {},
+        onSupport: () {},
+        onCloseWindow: () {},
         child: Actions(
           actions: {
             CopySelectionTextIntent: CallbackAction<CopySelectionTextIntent>(
@@ -201,10 +217,147 @@ void main() {
     variant: _macOS,
   );
 
+  void mockMenuChannel(WidgetTester tester) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.menu,
+      (_) async => null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.menu,
+        null,
+      ),
+    );
+  }
+
+  const notesSource = (path: '/docs/notes.md', name: 'notes.md');
+
+  /// A menu bar over a page that can push a [ViewerScreen]; returns how often
+  /// the window was asked to close.
+  Future<List<int>> pumpCloseable(WidgetTester tester) async {
+    mockMenuChannel(tester);
+    final closed = [0];
+    await pumpApp(
+      tester,
+      Builder(
+        builder: (context) => AppMenuBar(
+          onOpen: () {},
+          onSettings: () {},
+          onSupport: () {},
+          onCloseWindow: () => closed[0]++,
+          child: Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ViewerScreen(source: notesSource),
+                ),
+              ),
+              child: const Text('push'),
+            ),
+          ),
+        ),
+      ),
+      overrides: [
+        documentProvider(notesSource)
+            .overrideWith((ref) async => Ok(parseMarkdown('# Hi\n\ntext'))),
+      ],
+    );
+    await tester.pump();
+    return closed;
+  }
+
+  testWidgets('File menu has Close ⌘W', (tester) async {
+    await _pump(tester);
+    expect(
+      _item(tester, 'File', 'Close').shortcut,
+      const SingleActivator(LogicalKeyboardKey.keyW, meta: true),
+    );
+  }, variant: _macOS);
+
+  testWidgets('Close ⌘W closes the window from the library', (tester) async {
+    final closed = await pumpCloseable(tester);
+    _item(tester, 'File', 'Close').onSelected!();
+    expect(closed[0], 1);
+  }, variant: _macOS);
+
+  testWidgets('Close ⌘W goes back from a viewer', (tester) async {
+    final closed = await pumpCloseable(tester);
+    await tester.tap(find.text('push'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ViewerScreen), findsOneWidget);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(ViewerScreen), findsNothing);
+    expect(find.text('push'), findsOneWidget);
+    expect(closed[0], 0);
+  }, variant: _macOS);
+
+  testWidgets('Close ⌘W closes the search first', (tester) async {
+    final closed = await pumpCloseable(tester);
+    await tester.tap(find.text('push'));
+    await tester.pumpAndSettle();
+    expect(sendToFocus(const FindIntent()), isTrue);
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    _item(tester, 'File', 'Close').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(ViewerScreen), findsOneWidget);
+    expect(closed[0], 0);
+  }, variant: _macOS);
+
+  testWidgets('app menu has Settings… ⌘, and Help has Folio Support', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(
+      _item(tester, 'Folio', 'Settings…').shortcut,
+      const SingleActivator(LogicalKeyboardKey.comma, meta: true),
+    );
+    expect(_item(tester, 'Help', 'Folio Support').shortcut, isNull);
+    final labels = _menus(tester).map((m) => m.label).toList();
+    expect(labels.last, 'Help');
+  }, variant: _macOS);
+
+  testWidgets('Settings… ⌘, opens settings once', (tester) async {
+    mockMenuChannel(tester);
+    await pumpApp(tester, const LibraryScreen());
+    await tester.pump();
+    _item(tester, 'Folio', 'Settings…').onSelected!();
+    await tester.pumpAndSettle();
+    _item(tester, 'Folio', 'Settings…').onSelected!();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+  }, variant: _macOS);
+
+  testWidgets('Folio Support opens https://agle.xyz/ externally', (
+    tester,
+  ) async {
+    mockMenuChannel(tester);
+    final opened = <Uri>[];
+    await pumpApp(
+      tester,
+      const LibraryScreen(),
+      overrides: [
+        linkOpenerProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
+        }),
+      ],
+    );
+    await tester.pump();
+    _item(tester, 'Help', 'Folio Support').onSelected!();
+    await tester.pump();
+    expect(opened, [Uri.parse('https://agle.xyz/')]);
+  }, variant: _macOS);
+
   testWidgets('labels are localized', (tester) async {
     await _pump(tester, locale: const Locale('ko'));
     final labels = _menus(tester).map((m) => m.label).toList();
-    expect(labels, containsAll(['파일', '보기', '윈도우']));
+    expect(labels, containsAll(['파일', '보기', '윈도우', '도움말']));
     expect(labels, isNot(contains('File')));
   }, variant: _macOS);
 

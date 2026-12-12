@@ -509,6 +509,30 @@ abstract class AppLocalizations {
   /// **'Actual Size'**
   String get menuActualSize;
 
+  /// No description provided for @menuClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get menuClose;
+
+  /// No description provided for @menuSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings…'**
+  String get menuSettings;
+
+  /// No description provided for @menuHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get menuHelp;
+
+  /// No description provided for @menuSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Folio Support'**
+  String get menuSupport;
+
   /// No description provided for @menuWindow.
   ///
   /// In en, this message translates to:

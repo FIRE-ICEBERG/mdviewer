@@ -277,6 +277,16 @@ void main() {
     });
   });
 
+  group('macOS window channel', () {
+    test('MainFlutterWindow closes the window over the channel', () {
+      final swift = File('macos/Runner/MainFlutterWindow.swift')
+          .readAsStringSync();
+
+      expect(swift, contains('xyz.agle.mdviewer/window'));
+      expect(swift, contains('performClose'));
+    });
+  });
+
   group('macOS PDF channel', () {
     test('macOS PDF limits match Dart', () {
       final swift = File('macos/Runner/AppDelegate.swift').readAsStringSync();

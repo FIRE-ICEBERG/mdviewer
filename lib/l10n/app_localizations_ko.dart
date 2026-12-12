@@ -227,5 +227,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get menuActualSize => '실제 크기';
 
   @override
+  String get menuClose => '닫기';
+
+  @override
+  String get menuSettings => '설정…';
+
+  @override
+  String get menuHelp => '도움말';
+
+  @override
+  String get menuSupport => 'Folio 지원';
+
+  @override
   String get menuWindow => '윈도우';
 }

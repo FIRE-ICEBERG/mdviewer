@@ -69,5 +69,9 @@
   "menuLargerText": "텍스트 크게",
   "menuSmallerText": "텍스트 작게",
   "menuActualSize": "실제 크기",
+  "menuClose": "닫기",
+  "menuSettings": "설정…",
+  "menuHelp": "도움말",
+  "menuSupport": "Folio 지원",
   "menuWindow": "윈도우"
 }

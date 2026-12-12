@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/core/security/link_policy.dart';
+import 'package:mdviewer/core/window_channel.dart';
 import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
@@ -13,6 +15,7 @@ import 'package:mdviewer/features/viewer/data/document_loader.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
+import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
@@ -56,6 +59,36 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// Whether the file picker is showing. The menu shortcut stays live while
   /// the panel is open, and a second press must not queue another panel.
   bool _picking = false;
+
+  static const _settingsRoute = 'settings';
+
+  /// Shows the settings, unless they are already the visible screen.
+  void _openSettings() {
+    final navigator = Navigator.of(context);
+    var onTop = false;
+    // A predicate that always accepts pops nothing; it only reads the top.
+    navigator.popUntil((route) {
+      onTop = route.settings.name == _settingsRoute;
+      return true;
+    });
+    if (onTop) return;
+    navigator.push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: _settingsRoute),
+        builder: (_) => const SettingsScreen(),
+      ),
+    );
+  }
+
+  Future<void> _openSupport() async {
+    final uri = safeLinkUri('https://agle.xyz/');
+    if (uri == null) return;
+    try {
+      await ref.read(linkOpenerProvider)(uri);
+    } on PlatformException {
+      // The browser could not be started; the menu has nowhere to say so.
+    }
+  }
 
   Future<void> _pickAndOpen() async {
     if (_picking) return;
@@ -124,6 +157,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     });
     return AppMenuBar(
       onOpen: _pickAndOpen,
+      onSettings: _openSettings,
+      onSupport: _openSupport,
+      onCloseWindow: closeWindow,
       child: Scaffold(
         appBar: AppBar(
           title: Row(
@@ -142,9 +178,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: l10n.settings,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-              ),
+              onPressed: _openSettings,
             ),
           ],
         ),

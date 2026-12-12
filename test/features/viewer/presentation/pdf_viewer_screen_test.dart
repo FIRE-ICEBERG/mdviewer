@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
@@ -120,5 +121,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('3 / 3'), findsOneWidget);
+  });
+
+  testWidgets('CloseDocumentIntent goes back', (tester) async {
+    await pumpApp(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PdfViewerScreen(source: source),
+            ),
+          ),
+          child: const Text('push'),
+        ),
+      ),
+      overrides: [
+        pdfDocumentProvider.overrideWith(
+          (ref, source) async => Ok(document(1)),
+        ),
+        pdfPageProvider.overrideWith((ref, request) async => onePng),
+      ],
+    );
+    await tester.tap(find.text('push'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PdfViewerScreen), findsOneWidget);
+    expect(sendToFocus(const CloseDocumentIntent()), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(PdfViewerScreen), findsNothing);
   });
 }
