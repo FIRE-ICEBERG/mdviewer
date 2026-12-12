@@ -5,6 +5,7 @@ Image 5 on 2026-11-15. The master is an opaque 1024 × 1024 PNG.
 
 - `app_icon.png`: approved, unchanged master for iOS and legacy Android icons.
 - `adaptive_background.png`: navy/purple field sampled from the master.
+- `app_icon_macos.png`: macOS master (824 px rounded square, transparent margin, soft shadow), made from `app_icon.png` with `swift tool/macos_icon/make_icon.swift assets/icons/app_icon.png assets/icons/app_icon_macos.png`.
 - `adaptive_foreground.png`: document isolated on transparency, centered and
   scaled to fit Android's safe zone (about 49 × 64 dp within the 108 dp layer).
 - `adaptive_monochrome.png`: transparent, single-color document with reading

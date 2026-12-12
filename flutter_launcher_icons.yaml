@@ -3,7 +3,7 @@ flutter_launcher_icons:
   ios: true
   macos:
     generate: true
-    image_path: assets/icons/app_icon.png
+    image_path: assets/icons/app_icon_macos.png
   image_path: assets/icons/app_icon.png
   remove_alpha_ios: true
   min_sdk_android: 24
