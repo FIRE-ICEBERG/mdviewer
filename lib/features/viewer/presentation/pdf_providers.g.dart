@@ -214,7 +214,8 @@ final class PdfPageFamily extends $Family
 /// PNG bytes of one region of a page, rendered at full resolution.
 ///
 /// Auto-disposed like [pdfPage]: a region that is no longer on screen
-/// releases its bytes.
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
 
 @ProviderFor(pdfPageDetail)
 final pdfPageDetailProvider = PdfPageDetailFamily._();
@@ -222,7 +223,8 @@ final pdfPageDetailProvider = PdfPageDetailFamily._();
 /// PNG bytes of one region of a page, rendered at full resolution.
 ///
 /// Auto-disposed like [pdfPage]: a region that is no longer on screen
-/// releases its bytes.
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
 
 final class PdfPageDetailProvider
     extends
@@ -235,12 +237,13 @@ final class PdfPageDetailProvider
   /// PNG bytes of one region of a page, rendered at full resolution.
   ///
   /// Auto-disposed like [pdfPage]: a region that is no longer on screen
-  /// releases its bytes.
+  /// releases its bytes. Never retried: a failed sharp layer waits for the next
+  /// rest instead of queueing more renders on the native side.
   PdfPageDetailProvider._({
     required PdfPageDetailFamily super.from,
     required PdfDetailRequest super.argument,
   }) : super(
-         retry: null,
+         retry: _noRetry,
          name: r'pdfPageDetailProvider',
          isAutoDispose: true,
          dependencies: null,
@@ -279,18 +282,19 @@ final class PdfPageDetailProvider
   }
 }
 
-String _$pdfPageDetailHash() => r'0e7bf81afe7d98220a3b09de84cf526c64e43052';
+String _$pdfPageDetailHash() => r'7f29681763579d9b566cd41a09be14367019cddb';
 
 /// PNG bytes of one region of a page, rendered at full resolution.
 ///
 /// Auto-disposed like [pdfPage]: a region that is no longer on screen
-/// releases its bytes.
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
 
 final class PdfPageDetailFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Uint8List>, PdfDetailRequest> {
   PdfPageDetailFamily._()
     : super(
-        retry: null,
+        retry: _noRetry,
         name: r'pdfPageDetailProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
@@ -300,7 +304,8 @@ final class PdfPageDetailFamily extends $Family
   /// PNG bytes of one region of a page, rendered at full resolution.
   ///
   /// Auto-disposed like [pdfPage]: a region that is no longer on screen
-  /// releases its bytes.
+  /// releases its bytes. Never retried: a failed sharp layer waits for the next
+  /// rest instead of queueing more renders on the native side.
 
   PdfPageDetailProvider call(PdfDetailRequest request) =>
       PdfPageDetailProvider._(argument: request, from: this);

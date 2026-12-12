@@ -101,6 +101,38 @@ void main() {
     expect((calls.last.arguments as Map<Object?, Object?>)['right'], 0.5);
   });
 
+  test('a failing pdfPageDetail render is not retried', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return switch (call.method) {
+            'open' => {
+              'id': 9,
+              'pageSizes': Float64List.fromList([612, 792]),
+            },
+            'render' => throw PlatformException(code: 'render'),
+            _ => null,
+          };
+        });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final subscription = container.listen(
+      pdfPageDetailProvider((
+        source: source,
+        page: 0,
+        width: 4000,
+        region: const Rect.fromLTRB(0, 0, 0.5, 0.5),
+      )),
+      (_, _) {},
+    );
+    // Riverpod's default retry starts after 200 ms.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+
+    expect(subscription.read().hasError, isTrue);
+    expect(calls.where((call) => call.method == 'render'), hasLength(1));
+  });
+
   group('zoom', () {
     late ProviderContainer container;
     late PdfZoom zoom;

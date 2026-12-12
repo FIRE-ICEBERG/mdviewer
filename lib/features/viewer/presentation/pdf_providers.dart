@@ -53,11 +53,14 @@ Future<Uint8List> pdfPage(Ref ref, PdfPageRequest request) async {
   throw StateError('The PDF is not open.');
 }
 
+Duration? _noRetry(int retryCount, Object error) => null;
+
 /// PNG bytes of one region of a page, rendered at full resolution.
 ///
 /// Auto-disposed like [pdfPage]: a region that is no longer on screen
-/// releases its bytes.
-@riverpod
+/// releases its bytes. Never retried: a failed sharp layer waits for the next
+/// rest instead of queueing more renders on the native side.
+@Riverpod(retry: _noRetry)
 Future<Uint8List> pdfPageDetail(Ref ref, PdfDetailRequest request) async {
   final document = await ref.watch(pdfDocumentProvider(request.source).future);
   if (document case Ok(:final value)) {
