@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/menu_intents.dart';
@@ -24,6 +26,7 @@ class PdfViewerScreen extends ConsumerStatefulWidget {
 
 class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   final _listController = BlockListController();
+  final _horizontal = ScrollController();
 
   /// 1-based page shown in the app bar.
   ///
@@ -41,11 +44,43 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
     ),
     ResizeIntent: CallbackAction<ResizeIntent>(
       onInvoke: (intent) {
-        ref.read(pdfZoomProvider(widget.source).notifier).apply(intent.step);
+        _zoom(intent.step);
         return null;
       },
     ),
   };
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  /// Applies [step] and keeps the reader where they were: the same spot of
+  /// the same page at the top, and the same column in the middle.
+  void _zoom(SizeStep step) {
+    final provider = pdfZoomProvider(widget.source);
+    final before = ref.read(provider);
+    ref.read(provider.notifier).apply(step);
+    final after = ref.read(provider);
+    if (after == before) return;
+    final factor = after / before;
+    // The list re-anchors on the page at the top and scales the offset into
+    // it. Pages and their gaps scale with the zoom (see _PageList), so the
+    // same spot of that page stays at the top.
+    _listController.scaleOffset(factor);
+    if (_horizontal.hasClients) {
+      final position = _horizontal.position;
+      final width = position.viewportDimension;
+      final middle = (position.pixels + width / 2) * factor - width / 2;
+      // Corrected, not jumped, for the same reason as scaleOffset. Steps
+      // pass through exactly 1.0, so a step that starts below fit width
+      // ends at or below it, where there is nothing to scroll.
+      position.correctPixels(
+        middle.clamp(0, width * math.max(0, after - 1)).toDouble(),
+      );
+    }
+  }
 
   Future<void> _askForPage(int pageCount) async {
     final l10n = AppLocalizations.of(context);
@@ -133,6 +168,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
           source: source,
           document: value,
           controller: _listController,
+          horizontal: _horizontal,
         ),
         AsyncData(value: Err(:final failure)) => DocumentFailureView(failure),
         AsyncError() => const DocumentFailureView(FileUnreadable()),
@@ -147,11 +183,13 @@ class _PageList extends ConsumerWidget {
     required this.source,
     required this.document,
     required this.controller,
+    required this.horizontal,
   });
 
   final DocumentSource source;
   final PdfDocument document;
   final BlockListController controller;
+  final ScrollController horizontal;
 
   /// Widest bitmap the native side is asked for, in pixels. Keeps the memory
   /// of a page at roughly one screenful even on very dense displays.
@@ -168,27 +206,36 @@ class _PageList extends ConsumerWidget {
         // decode cap in md_image.dart, applied before any bytes cross the
         // channel.
         final width = (pagesWidth * dpr).round().clamp(1, maxRenderWidth);
-        final pages = SizedBox(
-          key: const Key('pdf-pages'),
-          width: pagesWidth,
-          child: BlockList(
-            itemCount: document.pageCount,
-            controller: controller,
-            padding: const EdgeInsets.all(8),
-            itemBuilder: (context, index) => _PageItem(
-              request: (source: source, page: index, width: width),
-              size: document.pageSizes[index],
-              pageCount: document.pageCount,
+        // One structure at every zoom: a different parent would rebuild the
+        // list and lose its scroll position. Below fit width the pages are
+        // centred and there is nothing to scroll sideways.
+        return SingleChildScrollView(
+          controller: horizontal,
+          scrollDirection: Axis.horizontal,
+          physics: zoom > 1 ? null : const NeverScrollableScrollPhysics(),
+          child: SizedBox(
+            width: math.max(constraints.maxWidth, pagesWidth),
+            child: Center(
+              child: SizedBox(
+                key: const Key('pdf-pages'),
+                width: pagesWidth,
+                child: BlockList(
+                  itemCount: document.pageCount,
+                  controller: controller,
+                  // Gaps scale with the zoom like the pages, so the whole
+                  // list scales and the zoom can keep the reading position.
+                  padding: EdgeInsets.all(8 * zoom),
+                  itemBuilder: (context, index) => _PageItem(
+                    request: (source: source, page: index, width: width),
+                    size: document.pageSizes[index],
+                    pageCount: document.pageCount,
+                    gap: 4 * zoom,
+                  ),
+                ),
+              ),
             ),
           ),
         );
-        if (zoom > 1) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: pages,
-          );
-        }
-        return Center(child: pages);
       },
     );
   }
@@ -199,11 +246,15 @@ class _PageItem extends ConsumerWidget {
     required this.request,
     required this.size,
     required this.pageCount,
+    required this.gap,
   });
 
   final PdfPageRequest request;
   final PdfPageSize size;
   final int pageCount;
+
+  /// Space above and below the page.
+  final double gap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,7 +281,7 @@ class _PageItem extends ConsumerWidget {
       image: true,
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: EdgeInsets.symmetric(vertical: gap),
         child: AspectRatio(
           aspectRatio: size.width / size.height,
           // ponytail: pages are rendered at screen width, so zooming past ~2x

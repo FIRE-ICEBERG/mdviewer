@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
+import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
 
@@ -223,6 +224,120 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(pagesWidth(tester), before);
+    });
+
+    /// The page at the top of the list's viewport, and how far down it the
+    /// top edge is, as a fraction of the page's height.
+    (int, double) firstVisible(WidgetTester tester) {
+      final top = tester.getRect(find.byType(BlockList)).top;
+      final pages = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            (widget.properties.label?.startsWith('Page ') ?? false),
+      );
+      (int, double)? first;
+      var firstTop = double.infinity;
+      for (final element in pages.evaluate()) {
+        final rect = tester.getRect(find.byWidget(element.widget));
+        if (rect.bottom <= top + 0.5 || rect.top >= firstTop) continue;
+        final label = (element.widget as Semantics).properties.label!;
+        final page = int.parse(label.split(' ')[1]);
+        first = (page, (top - rect.top) / rect.height);
+        firstTop = rect.top;
+      }
+      return first!;
+    }
+
+    ScrollPosition vertical(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(BlockList),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+
+    Future<void> zoom(WidgetTester tester, SizeStep step) async {
+      expect(sendToFocus(ResizeIntent(step)), isTrue);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('zooming keeps the list and the reading position', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)));
+      await tester.pumpAndSettle();
+      vertical(tester).jumpTo(5000);
+      await tester.pumpAndSettle();
+      final list = tester.state(find.byType(BlockList));
+      final (page, fraction) = firstVisible(tester);
+      expect(page, greaterThan(4));
+
+      void expectSamePosition(String reason) {
+        expect(
+          tester.state(find.byType(BlockList)),
+          same(list),
+          reason: reason,
+        );
+        final (nowPage, nowFraction) = firstVisible(tester);
+        expect(nowPage, page, reason: reason);
+        expect(nowFraction, closeTo(fraction, 0.001), reason: reason);
+      }
+
+      await zoom(tester, SizeStep.larger);
+      expectSamePosition('1.0 -> 1.25');
+      await zoom(tester, SizeStep.larger);
+      expectSamePosition('1.25 -> 1.5625');
+      await zoom(tester, SizeStep.actual);
+      expectSamePosition('back to 1.0');
+      await zoom(tester, SizeStep.smaller);
+      expectSamePosition('1.0 -> 0.8');
+      await zoom(tester, SizeStep.actual);
+      expectSamePosition('0.8 -> 1.0');
+    });
+
+    testWidgets('a zoomed-in reader scrolled sideways returns to fit width', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(3)));
+      await tester.pumpAndSettle();
+      final fit = tester.getRect(find.byKey(const Key('pdf-pages')));
+
+      await zoom(tester, SizeStep.larger);
+      await zoom(tester, SizeStep.larger);
+      await tester.drag(find.byType(BlockList), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await zoom(tester, SizeStep.actual);
+
+      expect(tester.getRect(find.byKey(const Key('pdf-pages'))), fit);
+    });
+
+    testWidgets('go to page while zoomed shows that page', (tester) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)));
+      await tester.pumpAndSettle();
+      await zoom(tester, SizeStep.larger);
+
+      await tester.tap(find.text('1 / 20'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '12');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('12 / 20'), findsOneWidget);
+      final (page, fraction) = firstVisible(tester);
+      expect(page, 12);
+      expect(fraction, closeTo(0, 0.01));
+
+      // Scrolled up above the page jumped to, into the items laid out
+      // upwards from it, the zoom still keeps the position.
+      await tester.drag(find.byType(BlockList), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      final (abovePage, aboveFraction) = firstVisible(tester);
+      expect(abovePage, 11);
+      await zoom(tester, SizeStep.larger);
+      final (nowPage, nowFraction) = firstVisible(tester);
+      expect(nowPage, abovePage);
+      expect(nowFraction, closeTo(aboveFraction, 0.001));
     });
 
     testWidgets('⌘- shrinks and centers the pages', (tester) async {
