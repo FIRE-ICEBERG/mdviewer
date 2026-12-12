@@ -95,17 +95,10 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
       // Open first, then judge what was actually opened. Checking the path
       // and opening it afterwards would leave a gap in which the path could
       // be swapped for a link to somewhere else.
-      let input = try FileHandle(forReadingFrom: url)
+      guard let input = Self.openRegularFile(at: url) else { return unreadable }
       defer { try? input.close() }
       var info = stat()
-      guard fstat(input.fileDescriptor, &info) == 0,
-        (info.st_mode & S_IFMT) == S_IFREG,
-        let openedPath = Self.path(ofDescriptor: input.fileDescriptor),
-        let container = Self.canonicalPath(NSHomeDirectory()),
-        Self.isHandedOver(openedPath: openedPath, container: container)
-      else {
-        return unreadable
-      }
+      guard fstat(input.fileDescriptor, &info) == 0 else { return unreadable }
       if info.st_size > Int64(Self.maxBytes) {
         return ["name": name, "tooLargeBytes": Int(info.st_size)]
       }
@@ -114,17 +107,54 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       // A fixed name: the document's own name is never used as a path.
       let target = directory.appendingPathComponent("document")
-      switch try Self.copyLimited(from: input, to: target, maxBytes: Self.maxBytes) {
-      case .copied:
-        return ["path": target.path, "name": name]
-      case .tooLarge:
+      do {
+        switch try Self.copyLimited(from: input, to: target, maxBytes: Self.maxBytes) {
+        case .copied:
+          return ["path": target.path, "name": name]
+        case .tooLarge:
+          try? FileManager.default.removeItem(at: directory)
+          // Cut off at the limit: the real size is unknown.
+          return ["name": name, "tooLargeBytes": NSNull()]
+        }
+      } catch {
+        // Do not leave the empty <uuid> directory behind.
         try? FileManager.default.removeItem(at: directory)
-        // Cut off at the limit: the real size is unknown.
-        return ["name": name, "tooLargeBytes": NSNull()]
+        throw error
       }
     } catch {
       return unreadable
     }
+  }
+
+  /// Opens [url] for reading and returns it only if it is a regular file that
+  /// was really handed over. Opened non-blocking, so a FIFO without a writer
+  /// or a device node cannot hang the app inside open() before the type is
+  /// checked; blocking reads are restored for the copy afterwards.
+  ///
+  /// [container] is the app's own container, which no handed-over file may be
+  /// inside; tests pass another one because a sandboxed test host keeps its
+  /// temporary files there.
+  static func openRegularFile(
+    at url: URL, container: String? = canonicalPath(NSHomeDirectory())
+  ) -> FileHandle? {
+    let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+    if fd == -1 { return nil }
+    var info = stat()
+    guard fstat(fd, &info) == 0,
+      (info.st_mode & S_IFMT) == S_IFREG,
+      let openedPath = path(ofDescriptor: fd),
+      let container,
+      isHandedOver(openedPath: openedPath, container: container)
+    else {
+      close(fd)
+      return nil
+    }
+    let flags = fcntl(fd, F_GETFL)
+    if flags == -1 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) == -1 {
+      close(fd)
+      return nil
+    }
+    return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
   }
 
   enum CopyOutcome: Equatable {
@@ -148,7 +178,6 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
       while let chunk = try input.read(upToCount: 64 * 1024), !chunk.isEmpty {
         total += chunk.count
         if total > maxBytes {
-          try? output.close()
           try? FileManager.default.removeItem(at: target)
           return .tooLarge
         }
@@ -302,7 +331,7 @@ final class PdfPlugin: NSObject, FlutterPlugin {
     let pixelsWide = Int(size.width)
     let pixelsHigh = Int(size.height)
     // Exactly w x h pixels, whatever the screen scale: the requested width is
-    // in pixels. No alpha, so the page cannot end up transparent.
+    // in pixels. The white fill below keeps the page opaque.
     guard
       let bitmap = NSBitmapImageRep(
         bitmapDataPlanes: nil,

@@ -70,6 +70,30 @@ struct RunnerTests {
     #expect(try Data(contentsOf: target) == Data(contentsOf: input))
   }
 
+  @Test func testOpenRegularFileRejectsFifoWithoutBlocking() throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("folio-test-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let fifo = directory.appendingPathComponent("pipe")
+    #expect(mkfifo(fifo.path, 0o600) == 0)
+    // A FIFO with no writer would block a plain open() forever.
+    #expect(IncomingFilesPlugin.openRegularFile(at: fifo, container: "/nonexistent-container") == nil)
+  }
+
+  @Test func testOpenRegularFileOpensRegularFile() throws {
+    let (input, _, directory) = try Self.makeSource(bytes: 3)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let handle = IncomingFilesPlugin.openRegularFile(at: input, container: "/nonexistent-container")
+    #expect(handle != nil)
+    #expect(try handle?.readToEnd() == Data(repeating: 0x61, count: 3))
+    try handle?.close()
+  }
+
+  @Test func testOpenRegularFileRejectsMissingFile() {
+    #expect(IncomingFilesPlugin.openRegularFile(at: URL(fileURLWithPath: "/nonexistent/folio")) == nil)
+  }
+
   private static func makeSource(bytes: Int) throws -> (URL, URL, URL) {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("folio-test-" + UUID().uuidString)
