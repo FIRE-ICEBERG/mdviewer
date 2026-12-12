@@ -9,6 +9,7 @@ import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/presentation/block_list.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
+import 'package:mdviewer/features/viewer/presentation/pdf_rest_signal.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
 
 import '../../../helpers/pump_app.dart';
@@ -22,6 +23,14 @@ void main() {
     'hQGAhKmMIQAAAABJRU5ErkJggg==',
   );
 
+  final detailRequests = <PdfDetailRequest>[];
+  setUp(detailRequests.clear);
+
+  Future<Uint8List> record(PdfDetailRequest request) async {
+    detailRequests.add(request);
+    return onePng;
+  }
+
   PdfDocument document(int pages) => PdfDocument(
     id: 1,
     pageSizes: [for (var i = 0; i < pages; i++) (width: 612.0, height: 792.0)],
@@ -31,6 +40,7 @@ void main() {
     WidgetTester tester, {
     required Future<Result<PdfDocument>> Function() open,
     Future<Uint8List> Function(PdfPageRequest request)? render,
+    Future<Uint8List> Function(PdfDetailRequest request)? detail,
   }) async {
     await pumpApp(
       tester,
@@ -39,6 +49,9 @@ void main() {
         pdfDocumentProvider.overrideWith((ref, source) => open()),
         pdfPageProvider.overrideWith(
           (ref, request) => (render ?? (_) async => onePng)(request),
+        ),
+        pdfPageDetailProvider.overrideWith(
+          (ref, request) => (detail ?? (_) async => onePng)(request),
         ),
       ],
     );
@@ -183,6 +196,124 @@ void main() {
     await tester.pump();
 
     expect(find.text("PDF pages can't be searched."), findsOneWidget);
+  });
+
+  group('sharp layer', () {
+    final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
+
+    Future<void> rest(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      await tester.pump(PdfRestSignal.quiet);
+      await tester.pump();
+    }
+
+    testWidgets('asks for the visible part of the page once movement stops', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)), detail: record);
+      await rest(tester);
+      final request = detailRequests.single; // only page 1 fills the view
+      expect(request.page, 0);
+      expect(request.width, 2400);
+      expect(request.region.left, 0);
+      expect(request.region.right, 1);
+      expect(request.region.top, 0);
+    }, variant: macOS);
+
+    testWidgets('nothing is asked while scrolling', (tester) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)), detail: record);
+      await rest(tester);
+      detailRequests.clear();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(BlockList)),
+      );
+      // Like tester.drag: a first move of slop size settles the gesture arena
+      // in favour of the list.
+      await gesture.moveBy(const Offset(0, -kDragSlopDefault));
+      for (var i = 0; i < 5; i++) {
+        await gesture.moveBy(const Offset(0, -40));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(detailRequests, isEmpty);
+      await gesture.up();
+      await rest(tester);
+      expect(detailRequests, isNotEmpty);
+    }, variant: macOS);
+
+    testWidgets('no layer when the page bitmap is already sharp', (
+      tester,
+    ) async {
+      // pumpApp leaves the 2400x1800 physical view at 3x (800x600 logical).
+      // Only the ratio is changed, the view would be 2400 logical px wide and
+      // want 2400 px. So size the view to 800x600 at 1x: 800 px wanted, 800 px
+      // rendered.
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(800, 600);
+      addTearDown(tester.view.reset);
+      await pumpPdf(tester, open: () async => Ok(document(3)), detail: record);
+      await rest(tester);
+      expect(detailRequests, isEmpty);
+    }, variant: macOS);
+
+    testWidgets('no layer on Android', (tester) async {
+      await pumpPdf(tester, open: () async => Ok(document(3)), detail: record);
+      await rest(tester);
+      expect(detailRequests, isEmpty);
+    }); // default test platform is Android
+
+    testWidgets('the layer sits over the region it shows', (tester) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)), detail: record);
+      await rest(tester);
+      await tester.pumpAndSettle();
+      final region = detailRequests.single.region;
+      final page = tester.getRect(find.byType(AspectRatio).first);
+      final layer = tester.getRect(find.byKey(const Key('pdf-detail')));
+      expect(layer.left, closeTo(page.left + region.left * page.width, 0.5));
+      expect(layer.top, closeTo(page.top + region.top * page.height, 0.5));
+      expect(layer.width, closeTo(region.width * page.width, 0.5));
+      expect(layer.height, closeTo(region.height * page.height, 0.5));
+    }, variant: macOS);
+
+    testWidgets(
+      'zooming drops the old layer at once and asks only for the final width',
+      (tester) async {
+        await pumpPdf(
+          tester,
+          open: () async => Ok(document(20)),
+          detail: record,
+        );
+        await rest(tester);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('pdf-detail')), findsOneWidget);
+        detailRequests.clear();
+
+        sendToFocus(const ResizeIntent(SizeStep.larger));
+        await tester.pump();
+        expect(find.byKey(const Key('pdf-detail')), findsNothing);
+        sendToFocus(const ResizeIntent(SizeStep.larger));
+        await rest(tester);
+
+        expect(detailRequests.map((r) => r.width).toSet(), {
+          (2400 * 1.5625).round(),
+        });
+      },
+      variant: macOS,
+    );
+
+    testWidgets('closing the viewer during the quiet period asks for nothing', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(3)), detail: record);
+      // Not pumpAndSettle: it runs the clock past the quiet period.
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(PdfViewerScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(PdfRestSignal.quiet);
+      expect(detailRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    }, variant: macOS);
   });
 
   group('zoom', () {
