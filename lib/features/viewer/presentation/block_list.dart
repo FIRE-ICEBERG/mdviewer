@@ -111,6 +111,7 @@ class _BlockListState extends State<BlockList> {
   void _scaleOffset(double factor) {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
+    stopScrolling(position);
     final top = _itemAt(position.pixels);
     if (top == null) {
       // Above the first item, in the top padding, which scales too.
@@ -184,4 +185,15 @@ class _BlockListState extends State<BlockList> {
       ),
     );
   }
+}
+
+/// Ends whatever moves [position], leaving it where it is, before its
+/// offset is corrected.
+///
+/// A fling runs a simulation in absolute offsets, so after a correction it
+/// would carry on from the old ones and snap the list back. A drag in
+/// progress ends too; the reader drags again.
+void stopScrolling(ScrollPosition position) {
+  // Jumping to where it already is only ends the running activity.
+  position.jumpTo(position.pixels);
 }

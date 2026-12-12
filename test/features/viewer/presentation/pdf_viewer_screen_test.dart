@@ -296,6 +296,59 @@ void main() {
       expectSamePosition('0.8 -> 1.0');
     });
 
+    testWidgets('zooming during a fling stops it where the reader was', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)));
+      await tester.pumpAndSettle();
+      await tester.fling(find.byType(BlockList), const Offset(0, -300), 3000);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.hasScheduledFrame, isTrue, reason: 'mid-fling');
+      final (page, fraction) = firstVisible(tester);
+
+      expect(sendToFocus(const ResizeIntent(SizeStep.larger)), isTrue);
+      await tester.pumpAndSettle();
+
+      final (nowPage, nowFraction) = firstVisible(tester);
+      expect(nowPage, page);
+      expect(nowFraction, closeTo(fraction, 0.001));
+    });
+
+    testWidgets('zooming during a sideways fling keeps the middle column', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(3)));
+      await tester.pumpAndSettle();
+      // 1.25^4: room to fling sideways without reaching either end.
+      for (var i = 0; i < 4; i++) {
+        await zoom(tester, SizeStep.larger);
+      }
+      final horizontal = tester
+          .state<ScrollableState>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable && widget.axis == Axis.horizontal,
+            ),
+          )
+          .position;
+
+      /// The point of the pages in the middle of the viewport, as a
+      /// fraction of their width.
+      double middle() =>
+          (horizontal.pixels + horizontal.viewportDimension / 2) /
+          pagesWidth(tester);
+
+      await tester.fling(find.byType(BlockList), const Offset(-50, 0), 1500);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(horizontal.isScrollingNotifier.value, isTrue, reason: 'mid-fling');
+      final before = middle();
+
+      expect(sendToFocus(const ResizeIntent(SizeStep.larger)), isTrue);
+      await tester.pumpAndSettle();
+
+      expect(middle(), closeTo(before, 0.0001));
+    });
+
     testWidgets('a zoomed-in reader scrolled sideways returns to fit width', (
       tester,
     ) async {

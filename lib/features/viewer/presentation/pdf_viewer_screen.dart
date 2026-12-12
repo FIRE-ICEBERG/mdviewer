@@ -71,6 +71,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
     _listController.scaleOffset(factor);
     if (_horizontal.hasClients) {
       final position = _horizontal.position;
+      stopScrolling(position);
       final width = position.viewportDimension;
       final middle = (position.pixels + width / 2) * factor - width / 2;
       // Corrected, not jumped, for the same reason as scaleOffset. Steps
