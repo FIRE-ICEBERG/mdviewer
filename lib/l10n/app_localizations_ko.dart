@@ -46,6 +46,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pdfGoToPage => '페이지로 이동';
 
   @override
+  String get pdfSearchUnavailable => 'PDF 페이지는 검색할 수 없습니다.';
+
+  @override
   String get errorPickerFailed => '파일 선택기를 열 수 없습니다.';
 
   @override
@@ -203,6 +206,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get menuOpen => '열기…';
 
   @override
+  String get menuEdit => '편집';
+
+  @override
+  String get menuCopy => '복사';
+
+  @override
+  String get menuSelectAll => '모두 선택';
+
+  @override
+  String get menuFind => '찾기…';
+
+  @override
   String get menuView => '보기';
 
   @override
@@ -213,6 +228,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get menuActualSize => '실제 크기';
+
+  @override
+  String get menuClose => '닫기';
+
+  @override
+  String get menuSettings => '설정…';
+
+  @override
+  String get menuHelp => '도움말';
+
+  @override
+  String get menuSupport => 'Folio 지원';
 
   @override
   String get menuWindow => '윈도우';

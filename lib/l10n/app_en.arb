@@ -37,6 +37,7 @@
     }
   },
   "pdfGoToPage": "Go to page",
+  "pdfSearchUnavailable": "PDF pages can't be searched.",
   "errorPickerFailed": "The file picker could not be opened.",
   "copyCode": "Copy code",
   "codeCopied": "Code copied",
@@ -98,9 +99,17 @@
   "viewerAppearance": "Reading settings",
   "menuFile": "File",
   "menuOpen": "Open…",
+  "menuEdit": "Edit",
+  "menuCopy": "Copy",
+  "menuSelectAll": "Select All",
+  "menuFind": "Find…",
   "menuView": "View",
   "menuLargerText": "Larger Text",
   "menuSmallerText": "Smaller Text",
   "menuActualSize": "Actual Size",
+  "menuClose": "Close",
+  "menuSettings": "Settings…",
+  "menuHelp": "Help",
+  "menuSupport": "Folio Support",
   "menuWindow": "Window"
 }

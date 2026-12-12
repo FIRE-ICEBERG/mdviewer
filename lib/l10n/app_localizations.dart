@@ -155,6 +155,12 @@ abstract class AppLocalizations {
   /// **'Go to page'**
   String get pdfGoToPage;
 
+  /// No description provided for @pdfSearchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF pages can\'t be searched.'**
+  String get pdfSearchUnavailable;
+
   /// No description provided for @errorPickerFailed.
   ///
   /// In en, this message translates to:
@@ -461,6 +467,30 @@ abstract class AppLocalizations {
   /// **'Open…'**
   String get menuOpen;
 
+  /// No description provided for @menuEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get menuEdit;
+
+  /// No description provided for @menuCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get menuCopy;
+
+  /// No description provided for @menuSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get menuSelectAll;
+
+  /// No description provided for @menuFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find…'**
+  String get menuFind;
+
   /// No description provided for @menuView.
   ///
   /// In en, this message translates to:
@@ -484,6 +514,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Actual Size'**
   String get menuActualSize;
+
+  /// No description provided for @menuClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get menuClose;
+
+  /// No description provided for @menuSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings…'**
+  String get menuSettings;
+
+  /// No description provided for @menuHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get menuHelp;
+
+  /// No description provided for @menuSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Folio Support'**
+  String get menuSupport;
 
   /// No description provided for @menuWindow.
   ///

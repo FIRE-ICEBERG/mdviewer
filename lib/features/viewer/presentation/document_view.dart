@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,9 @@ class DocumentView extends ConsumerWidget {
     required this.source,
     required this.document,
     this.controller,
+    this.selectionKey,
+    this.selectionFocus,
+    this.onSelectionChanged,
     super.key,
   });
 
@@ -32,6 +36,14 @@ class DocumentView extends ConsumerWidget {
 
   /// Jumps the view to a block, for the table of contents and search.
   final BlockListController? controller;
+
+  /// Lets the screen select all and copy, which menu commands ask for.
+  final GlobalKey<SelectionAreaState>? selectionKey;
+  final FocusNode? selectionFocus;
+
+  /// Called when the selected text changes, see
+  /// [SelectionArea.onSelectionChanged].
+  final ValueChanged<SelectedContent?>? onSelectionChanged;
 
   Future<void> _openLink(
     BuildContext context,
@@ -72,6 +84,9 @@ class DocumentView extends ConsumerWidget {
     final blocks = document.blocks;
     final list = _PinchToResize(
       child: SelectionArea(
+        key: selectionKey,
+        focusNode: selectionFocus,
+        onSelectionChanged: onSelectionChanged,
         child: BlockList(
           controller: controller,
           padding: const EdgeInsets.fromLTRB(24, 28, 24, 48),

@@ -185,4 +185,76 @@ void main() {
       expect(builds, lessThan(80));
     });
   });
+
+  testWidgets('a controller moved to a new list stays attached to it', (
+    tester,
+  ) async {
+    final controller = BlockListController();
+    Widget list() => BlockList(
+      controller: controller,
+      itemCount: itemCount,
+      itemBuilder: (context, index) =>
+          SizedBox(height: 40, child: Text('item $index')),
+    );
+    await tester.pumpWidget(MaterialApp(home: Center(child: list())));
+    // A different parent type: the old list is disposed after the new one
+    // has attached.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Padding(padding: EdgeInsets.zero, child: list()),
+      ),
+    );
+
+    controller.jumpTo(1500);
+    await tester.pump();
+
+    expect(top(tester, 1500), 0);
+  });
+
+  testWidgets('scaleOffset keeps the same spot at the top as items scale', (
+    tester,
+  ) async {
+    final controller = BlockListController();
+    var scale = 1.0;
+    late StateSetter setScale;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            setScale = setState;
+            return BlockList(
+              controller: controller,
+              itemCount: itemCount,
+              padding: EdgeInsets.all(10 * scale),
+              itemBuilder: (context, index) => SizedBox(
+                height: (20.0 + (index % 7) * 13) * scale,
+                child: Text('item $index'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    controller.jumpTo(300);
+    await tester.pump();
+    await tester.drag(find.byType(BlockList), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    // The item across the top edge, and how far above the edge it starts.
+    final first = [
+      for (var i = 300; i < 400; i++)
+        if (find.text('item $i').evaluate().isNotEmpty) i,
+    ].firstWhere((i) => tester.getBottomLeft(find.text('item $i')).dy > 0);
+    final above = top(tester, first);
+    expect(above, lessThan(0));
+
+    controller.scaleOffset(2);
+    setScale(() => scale = 2);
+    await tester.pump();
+    expect(top(tester, first), above * 2);
+
+    controller.scaleOffset(0.5);
+    setScale(() => scale = 1);
+    await tester.pump();
+    expect(top(tester, first), above);
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_providers.dart';
@@ -77,5 +78,72 @@ void main() {
 
     expect(bytes, Uint8List.fromList([1]));
     expect(calls.map((call) => call.method), ['open', 'render']);
+  });
+
+  group('zoom', () {
+    late ProviderContainer container;
+    late PdfZoom zoom;
+    double read() => container.read(pdfZoomProvider(source));
+
+    setUp(() {
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.listen(pdfZoomProvider(source), (_, _) {});
+      zoom = container.read(pdfZoomProvider(source).notifier);
+    });
+
+    test('steps by powers of 1.25 and clamps to [0.5, 3.0]', () {
+      expect(read(), 1.0);
+      zoom.apply(SizeStep.larger);
+      expect(read(), 1.25);
+      for (var i = 0; i < 10; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      expect(read(), 3.0);
+      for (var i = 0; i < 20; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      // 1.25^-3; one more step would fall below 0.5.
+      expect(read(), closeTo(0.512, 1e-9));
+      zoom.apply(SizeStep.actual);
+      expect(read(), 1.0);
+    });
+
+    test('stepping back to where it started gives exactly 1.0', () {
+      for (var steps = 1; steps <= PdfZoom.maxStep; steps++) {
+        for (var i = 0; i < steps; i++) {
+          zoom.apply(SizeStep.larger);
+        }
+        for (var i = 0; i < steps; i++) {
+          zoom.apply(SizeStep.smaller);
+        }
+        expect(read(), 1.0, reason: 'after $steps steps up and down');
+      }
+      for (var i = 0; i < 3; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      for (var i = 0; i < 3; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      expect(read(), 1.0);
+    });
+
+    test('steps do not run past the clamps', () {
+      for (var i = 0; i < 10; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      // Clamped at step 5, so five steps down are back at fit width.
+      for (var i = 0; i < 5; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      expect(read(), 1.0);
+      for (var i = 0; i < 10; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      for (var i = 0; i < 3; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      expect(read(), 1.0);
+    });
   });
 }

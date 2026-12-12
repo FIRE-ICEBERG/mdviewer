@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
+import 'package:mdviewer/core/security/link_policy.dart';
+import 'package:mdviewer/core/window_channel.dart';
 import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
 import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
@@ -13,6 +15,7 @@ import 'package:mdviewer/features/viewer/data/document_loader.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
 import 'package:mdviewer/features/viewer/presentation/document_failure_view.dart';
 import 'package:mdviewer/features/viewer/presentation/pdf_viewer_screen.dart';
+import 'package:mdviewer/features/viewer/presentation/viewer_providers.dart';
 import 'package:mdviewer/features/viewer/presentation/viewer_screen.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
@@ -25,11 +28,15 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
   /// Copies [source] into app storage, then shows the stored copy, or the
   /// reason the file could not be imported.
+  ///
+  /// The file is always imported; it is shown only if [stillWanted] (when
+  /// given) still returns true once the import is done.
   static Future<void> importAndOpen(
     WidgetRef ref,
     NavigatorState navigator,
-    DocumentSource source,
-  ) async {
+    DocumentSource source, {
+    bool Function()? stillWanted,
+  }) async {
     final result = await ref.read(recentsProvider.notifier).importFile(source);
     final screen = switch (result) {
       Ok(:final value) => _viewerFor((
@@ -41,6 +48,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
         failure: failure,
       ),
     };
+    if (!(stillWanted?.call() ?? true)) return;
     navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
@@ -56,6 +64,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   /// Whether the file picker is showing. The menu shortcut stays live while
   /// the panel is open, and a second press must not queue another panel.
   bool _picking = false;
+
+  /// Counts the files meant to be shown (hand-overs and picks). An import that
+  /// finishes after a newer one was started is kept but not shown, so files
+  /// opened together leave only the last on screen.
+  int _handOvers = 0;
+
+  /// Shows the settings, unless they are already open.
+  void _openSettings() {
+    if (SettingsScreen.isOpen) return;
+    Navigator.of(context).push(SettingsScreen.route());
+  }
+
+  Future<void> _openSupport() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = safeLinkUri('https://agle.xyz/');
+    if (uri == null) return;
+    try {
+      final opened = await ref.read(linkOpenerProvider)(uri);
+      if (opened) return;
+    } on PlatformException {
+      // Reported below, like a failed link in a document.
+    }
+    messenger.showSnackBar(SnackBar(content: Text(l10n.linkOpenFailed)));
+  }
+
+  /// Close with no screen handling it: go back from a pushed screen, and
+  /// close the window only from the library itself.
+  Future<void> _closeOrGoBack() async {
+    final navigator = Navigator.of(context);
+    if (await navigator.maybePop()) return;
+    await closeWindow();
+  }
 
   Future<void> _pickAndOpen() async {
     if (_picking) return;
@@ -83,7 +124,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     // Like a hand-over, a pick replaces whatever is open (the menu shortcut
     // works from inside a viewer).
     navigator.popUntil((route) => route.isFirst);
-    await LibraryScreen.importAndOpen(ref, navigator, source);
+    final mine = ++_handOvers;
+    await LibraryScreen.importAndOpen(
+      ref,
+      navigator,
+      source,
+      stillWanted: () => mounted && mine == _handOvers,
+    );
     await picker.clearTemporaryFiles();
   }
 
@@ -93,8 +140,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     switch (file) {
       case IncomingDocument(:final source):
-        unawaited(LibraryScreen.importAndOpen(ref, navigator, source));
+        final mine = ++_handOvers;
+        unawaited(
+          LibraryScreen.importAndOpen(
+            ref,
+            navigator,
+            source,
+            stillWanted: () => mounted && mine == _handOvers,
+          ),
+        );
       case IncomingRejected(:final name, :final failure):
+        // Latest wins: an import still running must not cover this screen.
+        _handOvers++;
         navigator.push(
           MaterialPageRoute<void>(
             builder: (_) => DocumentFailureScreen(name: name, failure: failure),
@@ -104,6 +161,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   void _openRecent(RecentFile file) {
+    _handOvers++;
     final path = ref.read(recentsRepositoryProvider).pathOf(file);
     unawaited(ref.read(recentsProvider.notifier).touch(file));
     Navigator.of(context).push(
@@ -124,6 +182,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     });
     return AppMenuBar(
       onOpen: _pickAndOpen,
+      onSettings: _openSettings,
+      onSupport: _openSupport,
+      onCloseFallback: _closeOrGoBack,
       child: Scaffold(
         appBar: AppBar(
           title: Row(
@@ -142,9 +203,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: l10n.settings,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-              ),
+              onPressed: _openSettings,
             ),
           ],
         ),

@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
 import 'package:mdviewer/features/viewer/domain/document_source.dart';
@@ -23,12 +26,73 @@ class PdfViewerScreen extends ConsumerStatefulWidget {
 
 class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   final _listController = BlockListController();
+  final _horizontal = ScrollController();
 
   /// 1-based page shown in the app bar.
   ///
   /// ponytail: updated only by jumps, not by scrolling; wire it to the first
   /// visible item if readers miss that.
   int _page = 1;
+
+  // Kept in a field: Actions notifies its dependents when the map changes.
+  late final Map<Type, Action<Intent>> _actions = {
+    CloseDocumentIntent: CallbackAction<CloseDocumentIntent>(
+      onInvoke: (_) {
+        Navigator.of(context).maybePop();
+        return null;
+      },
+    ),
+    // Pages are bitmaps with no text to search; say so rather than ignore
+    // the command.
+    FindIntent: CallbackAction<FindIntent>(
+      onInvoke: (_) {
+        final message = AppLocalizations.of(context).pdfSearchUnavailable;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+        return null;
+      },
+    ),
+    ResizeIntent: CallbackAction<ResizeIntent>(
+      onInvoke: (intent) {
+        _zoom(intent.step);
+        return null;
+      },
+    ),
+  };
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  /// Applies [step] and keeps the reader where they were: the same spot of
+  /// the same page at the top, and the same column in the middle.
+  void _zoom(SizeStep step) {
+    final provider = pdfZoomProvider(widget.source);
+    final before = ref.read(provider);
+    ref.read(provider.notifier).apply(step);
+    final after = ref.read(provider);
+    if (after == before) return;
+    final factor = after / before;
+    // The list re-anchors on the page at the top and scales the offset into
+    // it. Pages and their gaps scale with the zoom (see _PageList), so the
+    // same spot of that page stays at the top.
+    _listController.scaleOffset(factor);
+    if (_horizontal.hasClients) {
+      final position = _horizontal.position;
+      stopScrolling(position);
+      final width = position.viewportDimension;
+      final middle = (position.pixels + width / 2) * factor - width / 2;
+      // Corrected, not jumped, for the same reason as scaleOffset. Steps
+      // pass through exactly 1.0, so a step that starts below fit width
+      // ends at or below it, where there is nothing to scroll.
+      position.correctPixels(
+        middle.clamp(0, width * math.max(0, after - 1)).toDouble(),
+      );
+    }
+  }
 
   Future<void> _askForPage(int pageCount) async {
     final l10n = AppLocalizations.of(context);
@@ -39,24 +103,31 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       context: context,
       builder: (context) {
         final material = MaterialLocalizations.of(context);
-        return AlertDialog(
-          title: Text(l10n.pdfGoToPage),
-          content: TextField(
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            onChanged: (value) => entered = value,
-            onSubmitted: (value) => Navigator.pop(context, int.tryParse(value)),
+        // The dialog is a route of its own, outside this screen's Actions.
+        // Given them again, menu commands reach the pages behind it instead
+        // of falling back to the Markdown text size.
+        return Actions(
+          actions: _actions,
+          child: AlertDialog(
+            title: Text(l10n.pdfGoToPage),
+            content: TextField(
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              onChanged: (value) => entered = value,
+              onSubmitted: (value) =>
+                  Navigator.pop(context, int.tryParse(value)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(material.cancelButtonLabel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, int.tryParse(entered)),
+                child: Text(material.okButtonLabel),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(material.cancelButtonLabel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, int.tryParse(entered)),
-              child: Text(material.okButtonLabel),
-            ),
-          ],
         );
       },
     );
@@ -75,6 +146,24 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
       AsyncData(value: Ok(:final value)) => value,
       _ => null,
     };
+    // The menu bar sends commands to the primary focus. A pushed route's
+    // focus scope sits above this widget, so the Actions go above an
+    // autofocused Focus: the primary focus is then always below them.
+    return Actions(
+      actions: _actions,
+      child: Focus(
+        autofocus: true,
+        child: _buildScreen(l10n, source, loaded, document),
+      ),
+    );
+  }
+
+  Widget _buildScreen(
+    AppLocalizations l10n,
+    DocumentSource source,
+    AsyncValue<Result<PdfDocument>> loaded,
+    PdfDocument? document,
+  ) {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       appBar: AppBar(
@@ -98,6 +187,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
           source: source,
           document: value,
           controller: _listController,
+          horizontal: _horizontal,
         ),
         AsyncData(value: Err(:final failure)) => DocumentFailureView(failure),
         AsyncError() => const DocumentFailureView(FileUnreadable()),
@@ -107,39 +197,65 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   }
 }
 
-class _PageList extends StatelessWidget {
+class _PageList extends ConsumerWidget {
   const new({
     required this.source,
     required this.document,
     required this.controller,
+    required this.horizontal,
   });
 
   final DocumentSource source;
   final PdfDocument document;
   final BlockListController controller;
+  final ScrollController horizontal;
 
   /// Widest bitmap the native side is asked for, in pixels. Keeps the memory
   /// of a page at roughly one screenful even on very dense displays.
   static const int maxRenderWidth = 2048;
 
   @override
-  Widget build(BuildContext context) {
-    // Rendered no wider than the screen, the same idea as the image decode
-    // cap in md_image.dart, applied before any bytes cross the channel.
-    final width =
-        (MediaQuery.sizeOf(context).width *
-                MediaQuery.devicePixelRatioOf(context))
-            .round()
-            .clamp(1, maxRenderWidth);
-    return BlockList(
-      itemCount: document.pageCount,
-      controller: controller,
-      padding: const EdgeInsets.all(8),
-      itemBuilder: (context, index) => _PageItem(
-        request: (source: source, page: index, width: width),
-        size: document.pageSizes[index],
-        pageCount: document.pageCount,
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zoom = ref.watch(pdfZoomProvider(source));
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pagesWidth = constraints.maxWidth * zoom;
+        // Rendered no wider than the zoomed page, the same idea as the image
+        // decode cap in md_image.dart, applied before any bytes cross the
+        // channel.
+        final width = (pagesWidth * dpr).round().clamp(1, maxRenderWidth);
+        // One structure at every zoom: a different parent would rebuild the
+        // list and lose its scroll position. Below fit width the pages are
+        // centred and there is nothing to scroll sideways.
+        return SingleChildScrollView(
+          controller: horizontal,
+          scrollDirection: Axis.horizontal,
+          physics: zoom > 1 ? null : const NeverScrollableScrollPhysics(),
+          child: SizedBox(
+            width: math.max(constraints.maxWidth, pagesWidth),
+            child: Center(
+              child: SizedBox(
+                key: const Key('pdf-pages'),
+                width: pagesWidth,
+                child: BlockList(
+                  itemCount: document.pageCount,
+                  controller: controller,
+                  // Gaps scale with the zoom like the pages, so the whole
+                  // list scales and the zoom can keep the reading position.
+                  padding: EdgeInsets.all(8 * zoom),
+                  itemBuilder: (context, index) => _PageItem(
+                    request: (source: source, page: index, width: width),
+                    size: document.pageSizes[index],
+                    pageCount: document.pageCount,
+                    gap: 4 * zoom,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -149,11 +265,15 @@ class _PageItem extends ConsumerWidget {
     required this.request,
     required this.size,
     required this.pageCount,
+    required this.gap,
   });
 
   final PdfPageRequest request;
   final PdfPageSize size;
   final int pageCount;
+
+  /// Space above and below the page.
+  final double gap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -180,11 +300,16 @@ class _PageItem extends ConsumerWidget {
       image: true,
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: EdgeInsets.symmetric(vertical: gap),
         child: AspectRatio(
           aspectRatio: size.width / size.height,
-          // ponytail: pages are rendered at screen width, so zooming past ~2x
-          // blurs; re-render at the zoomed scale if that matters.
+          // ponytail: pages are rendered at the zoomed width in device
+          // pixels, capped at 2048 px (_PageList.maxRenderWidth). Below the
+          // cap the zoom commands stay sharp. Past it they only enlarge the
+          // bitmap and soften it: a 1280 pt window on a 2x display is
+          // already past it at fit width. A pinch here enlarges the bitmap
+          // as well. Render only the visible part of a page, at full
+          // resolution, if readers need sharper text.
           child: InteractiveViewer(
             maxScale: 4,
             child: ColoredBox(color: Colors.white, child: page),

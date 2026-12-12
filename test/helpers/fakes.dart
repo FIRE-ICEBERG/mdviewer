@@ -27,6 +27,9 @@ class FakeRecentsRepository implements RecentsRepository {
   /// When set, [load] waits for it, like a slow first read of the index.
   Completer<void>? loadGate;
 
+  /// When set, [store] waits for it, like a slow copy of a large file.
+  Completer<void>? storeGate;
+
   @override
   String pathOf(RecentFile file) => '/recents/${file.id}.md';
 
@@ -40,6 +43,7 @@ class FakeRecentsRepository implements RecentsRepository {
   @override
   Future<Result<StoredFile>> store(DocumentSource source) async {
     calls.add('store');
+    await storeGate?.future;
     stored.add(source);
     return storeResult ??
         Ok((id: contentId(source.path.codeUnits), sizeBytes: 123));

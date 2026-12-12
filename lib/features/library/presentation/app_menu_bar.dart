@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/features/settings/presentation/settings_providers.dart';
 import 'package:mdviewer/l10n/app_localizations.dart';
 
@@ -9,9 +10,21 @@ import 'package:mdviewer/l10n/app_localizations.dart';
 ///
 /// Other platforms have no menu bar, so [child] is returned as is.
 class AppMenuBar extends ConsumerWidget {
-  const new({required this.onOpen, required this.child, super.key});
+  const new({
+    required this.onOpen,
+    required this.onSettings,
+    required this.onSupport,
+    required this.onCloseFallback,
+    required this.child,
+    super.key,
+  });
 
   final VoidCallback onOpen;
+  final VoidCallback onSettings;
+  final VoidCallback onSupport;
+
+  /// Runs when no focused screen handles Close.
+  final VoidCallback onCloseFallback;
   final Widget child;
 
   static const double _step = 0.1;
@@ -39,16 +52,37 @@ class AppMenuBar extends ConsumerWidget {
     if (defaultTargetPlatform != TargetPlatform.macOS) return child;
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(settingsProvider.notifier);
-    void resize(double Function(double current) next) =>
-        notifier.setFontScale(next(ref.read(settingsProvider).fontScale));
+    // A screen that zooms itself (the PDF viewer) handles the intent; any
+    // other screen falls back to the reading text size.
+    void resize(SizeStep step) {
+      if (sendToFocus(ResizeIntent(step))) return;
+      final current = ref.read(settingsProvider).fontScale;
+      notifier.setFontScale(switch (step) {
+        SizeStep.larger => current + _step,
+        SizeStep.smaller => current - _step,
+        SizeStep.actual => 1,
+      });
+    }
 
     return PlatformMenuBar(
       menus: [
         PlatformMenu(
           label: l10n.appTitle,
           menus: [
+            ?_group([PlatformProvidedMenuItemType.about]),
+            PlatformMenuItemGroup(
+              members: [
+                PlatformMenuItem(
+                  label: l10n.menuSettings,
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.comma,
+                    meta: true,
+                  ),
+                  onSelected: onSettings,
+                ),
+              ],
+            ),
             for (final group in const [
-              [PlatformProvidedMenuItemType.about],
               [PlatformProvidedMenuItemType.servicesSubmenu],
               [
                 PlatformProvidedMenuItemType.hide,
@@ -71,6 +105,48 @@ class AppMenuBar extends ConsumerWidget {
               ),
               onSelected: onOpen,
             ),
+            PlatformMenuItem(
+              label: l10n.menuClose,
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyW,
+                meta: true,
+              ),
+              onSelected: () {
+                final handled = sendToFocus(const CloseDocumentIntent());
+                if (!handled) onCloseFallback();
+              },
+            ),
+          ],
+        ),
+        PlatformMenu(
+          label: l10n.menuEdit,
+          menus: [
+            PlatformMenuItem(
+              label: l10n.menuCopy,
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyC,
+                meta: true,
+              ),
+              onSelected: () => sendToFocus(CopySelectionTextIntent.copy),
+            ),
+            PlatformMenuItem(
+              label: l10n.menuSelectAll,
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyA,
+                meta: true,
+              ),
+              onSelected: () => sendToFocus(
+                const SelectAllTextIntent(SelectionChangedCause.keyboard),
+              ),
+            ),
+            PlatformMenuItem(
+              label: l10n.menuFind,
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyF,
+                meta: true,
+              ),
+              onSelected: () => sendToFocus(const FindIntent()),
+            ),
           ],
         ),
         PlatformMenu(
@@ -82,7 +158,7 @@ class AppMenuBar extends ConsumerWidget {
                 LogicalKeyboardKey.equal,
                 meta: true,
               ),
-              onSelected: () => resize((current) => current + _step),
+              onSelected: () => resize(SizeStep.larger),
             ),
             PlatformMenuItem(
               label: l10n.menuSmallerText,
@@ -90,7 +166,7 @@ class AppMenuBar extends ConsumerWidget {
                 LogicalKeyboardKey.minus,
                 meta: true,
               ),
-              onSelected: () => resize((current) => current - _step),
+              onSelected: () => resize(SizeStep.smaller),
             ),
             PlatformMenuItem(
               label: l10n.menuActualSize,
@@ -98,7 +174,7 @@ class AppMenuBar extends ConsumerWidget {
                 LogicalKeyboardKey.digit0,
                 meta: true,
               ),
-              onSelected: () => resize((_) => 1),
+              onSelected: () => resize(SizeStep.actual),
             ),
             ?_group([PlatformProvidedMenuItemType.toggleFullScreen]),
           ],
@@ -109,6 +185,12 @@ class AppMenuBar extends ConsumerWidget {
             PlatformProvidedMenuItemType.minimizeWindow,
             PlatformProvidedMenuItemType.zoomWindow,
           ]),
+        ),
+        PlatformMenu(
+          label: l10n.menuHelp,
+          menus: [
+            PlatformMenuItem(label: l10n.menuSupport, onSelected: onSupport),
+          ],
         ),
       ],
       child: child,

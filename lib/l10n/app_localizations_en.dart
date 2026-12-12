@@ -48,6 +48,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pdfGoToPage => 'Go to page';
 
   @override
+  String get pdfSearchUnavailable => 'PDF pages can\'t be searched.';
+
+  @override
   String get errorPickerFailed => 'The file picker could not be opened.';
 
   @override
@@ -207,6 +210,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuOpen => 'Open…';
 
   @override
+  String get menuEdit => 'Edit';
+
+  @override
+  String get menuCopy => 'Copy';
+
+  @override
+  String get menuSelectAll => 'Select All';
+
+  @override
+  String get menuFind => 'Find…';
+
+  @override
   String get menuView => 'View';
 
   @override
@@ -217,6 +232,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuActualSize => 'Actual Size';
+
+  @override
+  String get menuClose => 'Close';
+
+  @override
+  String get menuSettings => 'Settings…';
+
+  @override
+  String get menuHelp => 'Help';
+
+  @override
+  String get menuSupport => 'Folio Support';
 
   @override
   String get menuWindow => 'Window';

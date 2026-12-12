@@ -321,6 +321,81 @@ void main() {
       expect(loaded.single.path, startsWith('/recents/'));
     });
 
+    testWidgets(
+      'several files handed over at once: all imported, only the last shown',
+      (tester) async {
+        final incoming = StreamController<IncomingFile>();
+        addTearDown(incoming.close);
+        await pumpLibrary(tester, incoming: incoming.stream);
+
+        for (final n in ['one.md', 'two.md', 'three.md']) {
+          incoming.add(IncomingDocument((path: '/cache/incoming/$n', name: n)));
+        }
+        await tester.pumpAndSettle();
+
+        expect(repository.stored, hasLength(3));
+        expect(find.byType(ViewerScreen), findsOneWidget);
+        expect(find.text('three.md'), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(ViewerScreen), findsNothing);
+        expect(find.byType(LibraryScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets('a rejection after a slow import stays visible', (
+      tester,
+    ) async {
+      final incoming = StreamController<IncomingFile>();
+      addTearDown(incoming.close);
+      await pumpLibrary(tester, incoming: incoming.stream);
+      final gate = repository.storeGate = Completer<void>();
+
+      incoming.add(const IncomingDocument(incomingSource));
+      await tester.pump();
+      incoming.add(
+        const IncomingRejected(
+          name: 'huge.md',
+          failure: FileTooLarge(
+            sizeBytes: 30 * 1024 * 1024,
+            limitBytes: 10 * 1024 * 1024,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('huge.md'), findsOneWidget);
+      expect(find.byType(ViewerScreen), findsNothing);
+      expect(repository.stored, [incomingSource]);
+    });
+
+    testWidgets('opening a recent during a slow import is not covered', (
+      tester,
+    ) async {
+      final incoming = StreamController<IncomingFile>();
+      addTearDown(incoming.close);
+      await pumpLibrary(
+        tester,
+        incoming: incoming.stream,
+        recents: [recentFile(1)],
+      );
+      final gate = repository.storeGate = Completer<void>();
+
+      incoming.add(const IncomingDocument(incomingSource));
+      await tester.pump();
+      await tester.tap(find.text('file1.md'));
+      await tester.pumpAndSettle();
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ViewerScreen), findsOneWidget);
+      expect(find.text('file1.md'), findsOneWidget);
+      expect(find.text('shared.md'), findsNothing);
+    });
+
     testWidgets('that was rejected by the platform shows the reason', (
       tester,
     ) async {

@@ -30,10 +30,27 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
     FileManager.default.temporaryDirectory.appendingPathComponent("incoming")
   }
 
+  /// Copies run here, one at a time, so a slow volume never blocks the UI
+  /// and documents keep the order they arrived in. The price of that order:
+  /// one stuck read delays the hand-overs behind it, though the UI stays
+  /// responsive. Internal so tests can hold the queue.
+  let importQueue = DispatchQueue(label: "xyz.agle.mdviewer/incoming")
+
+  /// The app's own container, which no handed-over file may be inside. Tests
+  /// pass another one because a sandboxed test host keeps its temporary
+  /// files there. Fixed at creation: it guards a security boundary.
+  private let container: String?
+
+  init(container: String? = IncomingFilesPlugin.canonicalPath(NSHomeDirectory())) {
+    self.container = container
+    super.init()
+  }
+
+  // `eventSink` and `pending` are touched only on the main thread.
   private var eventSink: FlutterEventSink?
 
   /// Documents that arrived before Dart asked for them.
-  private var pending: [[String: Any]] = []
+  private(set) var pending: [[String: Any]] = []
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let instance = IncomingFilesPlugin()
@@ -68,23 +85,33 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
     return nil
   }
 
-  /// Returns whether any of the URLs was a file for this app.
+  /// Returns whether any of the URLs was a file for this app. The copies
+  /// happen on [importQueue]; each outcome is delivered on main, in order.
   func handleOpen(_ urls: [URL]) -> Bool {
     let files = urls.filter(\.isFileURL)
     for url in files {
-      let payload = importFile(at: url)
-      if let eventSink {
-        eventSink(payload)
-      } else {
-        pending.append(payload)
+      importQueue.async {
+        let payload = self.importFile(at: url)
+        DispatchQueue.main.async { self.deliver(payload) }
       }
     }
     return !files.isEmpty
   }
 
+  /// Main thread only. Sends to Dart, or keeps it until Dart listens.
+  private func deliver(_ payload: [String: Any]) {
+    if let eventSink {
+      eventSink(payload)
+    } else {
+      pending.append(payload)
+    }
+  }
+
   /// Copies the document into the app's temporary directory, unless it is
-  /// over the size limit, and describes the outcome for Dart.
+  /// over the size limit, and describes the outcome for Dart. Runs on
+  /// [importQueue]; security-scoped access starts and ends inside it.
   private func importFile(at url: URL) -> [String: Any] {
+    dispatchPrecondition(condition: .notOnQueue(.main))
     let name = Self.displayName(url.lastPathComponent)
     let unreadable: [String: Any] = ["name": name, "unreadable": true]
     let scoped = url.startAccessingSecurityScopedResource()
@@ -95,7 +122,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
       // Open first, then judge what was actually opened. Checking the path
       // and opening it afterwards would leave a gap in which the path could
       // be swapped for a link to somewhere else.
-      guard let input = Self.openRegularFile(at: url) else { return unreadable }
+      guard let input = Self.openRegularFile(at: url, container: container) else { return unreadable }
       defer { try? input.close() }
       var info = stat()
       guard fstat(input.fileDescriptor, &info) == 0 else { return unreadable }
@@ -219,7 +246,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
 
   /// The real path of an existing file or directory, in the same form
   /// `path(ofDescriptor:)` reports, or nil if it does not exist.
-  private static func canonicalPath(_ path: String?) -> String? {
+  static func canonicalPath(_ path: String?) -> String? {
     guard let path, let resolved = realpath(path, nil) else { return nil }
     defer { free(resolved) }
     return String(cString: resolved)
@@ -326,8 +353,16 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// PNG bytes of one page, [width] pixels wide, or nil when it fails.
   private func render(id: Int, pageIndex: Int, width: Int) -> Data? {
     guard let document = documents[id], let page = document.page(at: pageIndex) else { return nil }
-    guard let size = Self.renderSize(pageSize: Self.displaySize(of: page), requestedWidth: width)
-    else { return nil }
+    return Self.renderPNG(page: page, requestedWidth: width)
+  }
+
+  /// PNG bytes of [page], [requestedWidth] pixels wide (within the caps of
+  /// `renderSize`), drawn straight into the bitmap with no intermediate image.
+  static func renderPNG(page: PDFPage, requestedWidth: Int) -> Data? {
+    let display = displaySize(of: page)
+    guard let size = renderSize(pageSize: display, requestedWidth: requestedWidth) else {
+      return nil
+    }
     let pixelsWide = Int(size.width)
     let pixelsHigh = Int(size.height)
     // Exactly w x h pixels, whatever the screen scale: the requested width is
@@ -345,23 +380,22 @@ final class PdfPlugin: NSObject, FlutterPlugin {
         bytesPerRow: 0,
         bitsPerPixel: 0
       ),
-      let context = NSGraphicsContext(bitmapImageRep: bitmap)
+      let graphics = NSGraphicsContext(bitmapImageRep: bitmap)
     else { return nil }
     bitmap.size = size
 
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
+    let cgContext = graphics.cgContext
     // A PDF page with no background stays white, not transparent.
-    NSColor.white.setFill()
-    NSRect(origin: .zero, size: size).fill()
-    // thumbnail(of:for:) handles the PDF coordinate flip and the page's own
-    // rotation.
-    page.thumbnail(of: size, for: .mediaBox).draw(
-      in: NSRect(origin: .zero, size: size),
-      from: .zero,
-      operation: .sourceOver,
-      fraction: 1)
-    NSGraphicsContext.restoreGraphicsState()
+    cgContext.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+    cgContext.fill(CGRect(origin: .zero, size: size))
+    // The context is bottom-left origin, like PDF space, so the page comes out
+    // upright. Scale display points to pixels. `draw(with:to:)` itself maps the
+    // media box to the rotated, origin-normalised display space; applying
+    // `transform(for:)` on top would rotate twice (verified by the tests).
+    cgContext.saveGState()
+    cgContext.scaleBy(x: size.width / display.width, y: size.height / display.height)
+    page.draw(with: .mediaBox, to: cgContext)
+    cgContext.restoreGState()
     return bitmap.representation(using: .png, properties: [:])
   }
 

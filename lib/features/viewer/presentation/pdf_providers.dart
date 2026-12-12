@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mdviewer/core/menu_intents.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/viewer/data/document_loader.dart';
 import 'package:mdviewer/features/viewer/data/pdf_document.dart';
@@ -39,4 +41,42 @@ Future<Uint8List> pdfPage(Ref ref, PdfPageRequest request) async {
     return await value.renderPage(request.page, width: request.width);
   }
   throw StateError('The PDF is not open.');
+}
+
+/// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// The zoom is 1.25 to the power of a whole step count, so stepping back
+/// always lands on exactly 1.0.
+///
+/// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+@riverpod
+class PdfZoom extends _$PdfZoom {
+  static const double minZoom = 0.5;
+  static const double maxZoom = 3;
+  static const double _factor = 1.25;
+
+  /// 1.25^-3 = 0.512; one more step would be below [minZoom].
+  static const int minStep = -3;
+
+  /// 1.25^5 = 3.05, shown as [maxZoom].
+  static const int maxStep = 5;
+
+  int _step = 0;
+
+  @override
+  double build(DocumentSource source) {
+    _step = 0;
+    return 1;
+  }
+
+  /// Steps stop at the clamps: the step count stays in [minStep] to
+  /// [maxStep], so the zoom stays in [minZoom] to [maxZoom].
+  void apply(SizeStep step) {
+    _step = switch (step) {
+      SizeStep.larger => _step + 1,
+      SizeStep.smaller => _step - 1,
+      SizeStep.actual => 0,
+    }.clamp(minStep, maxStep);
+    state = math.pow(_factor, _step).toDouble().clamp(minZoom, maxZoom);
+  }
 }

@@ -7,6 +7,22 @@ import 'package:mdviewer/l10n/app_localizations.dart';
 class SettingsScreen extends ConsumerWidget {
   const new({super.key});
 
+  // A deliberate exception to "no global singletons": this is route state,
+  // not app state, and [isOpen] answers from the live navigator, so a stale
+  // route reads as closed. A NavigatorObserver or a provider fed by one is
+  // the alternative if more screens need this.
+  static Route<void>? _open;
+
+  /// Whether a settings screen is in the navigator stack right now.
+  static bool get isOpen {
+    final route = _open;
+    return route != null && route.navigator != null && route.isActive;
+  }
+
+  /// The one way to show the settings; every entry point pushes this.
+  static Route<void> route() =>
+      _open = MaterialPageRoute<void>(builder: (_) => const SettingsScreen());
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
