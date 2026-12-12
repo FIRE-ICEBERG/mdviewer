@@ -240,6 +240,53 @@ void main() {
       expect(detailRequests, isNotEmpty);
     }, variant: macOS);
 
+    testWidgets('coming to rest requests a frame by itself', (tester) async {
+      await pumpPdf(tester, open: () async => Ok(document(3)), detail: record);
+      await rest(tester);
+      // A zoom is a movement without an animation. Let its frames finish in
+      // steps shorter than the quiet period.
+      sendToFocus(const ResizeIntent(SizeStep.larger));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      detailRequests.clear();
+      // Run the clock past the quiet period without drawing a frame, as a
+      // real timer does: nothing else is animating, so only the screen
+      // asking for one can schedule it.
+      await tester.binding.delayed(PdfRestSignal.quiet);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+      await tester.pump();
+      expect(detailRequests, isNotEmpty);
+    }, variant: macOS);
+
+    testWidgets('the margin is a tenth of the viewport, not of the slice', (
+      tester,
+    ) async {
+      await pumpPdf(tester, open: () async => Ok(document(20)), detail: record);
+      await rest(tester);
+      await tester.drag(find.byType(BlockList), const Offset(0, -950));
+      await rest(tester);
+      final viewport = tester.getRect(find.byType(BlockList));
+      final page = tester.getRect(find.byType(AspectRatio).first);
+      final slice = page.intersect(viewport);
+      // Page 1 is about 1035 px tall and a scroll of about 950 leaves only
+      // its last ~100 px in view: a slice well under the 54 px margin of the
+      // viewport (10% of 544).
+      expect(slice.height, lessThan(150));
+      expect(slice.height, greaterThan(0));
+      // The region reaches 10% of the viewport height (544 / 10 = 54.4 px)
+      // above the viewport, snapped down to 1/32. A margin of 10% of the
+      // slice would reach only ~10 px above it.
+      final reach =
+          (viewport.top - viewport.height * 0.1 - page.top) / page.height;
+      final expectedTop = (reach * 32).floorToDouble() / 32;
+      final first = detailRequests.where((r) => r.page == 0).last;
+      expect(first.region.top, expectedTop);
+      expect(first.region.bottom, 1);
+    }, variant: macOS);
+
     testWidgets('no layer when the page bitmap is already sharp', (
       tester,
     ) async {

@@ -377,9 +377,13 @@ class _PageItemState extends ConsumerState<_PageItem> {
   }
 
   void _scheduleDetail() {
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.rest.atRest) _updateDetail();
-    });
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && widget.rest.atRest) _updateDetail();
+      })
+      // The rest signal fires from a timer, when nothing may be drawing: ask
+      // for the frame that runs the callback.
+      ..ensureVisualUpdate();
   }
 
   void _updateDetail() {
@@ -412,7 +416,9 @@ class _PageItemState extends ConsumerState<_PageItem> {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final page = box.localToGlobal(Offset.zero) & box.size;
-    var visible = page;
+    // The area every scroller around the page shows; pdfDetailRegion clips
+    // it to the page after widening it by its margin.
+    var visible = Rect.largest;
     // The list and the horizontal scroller.
     for (
       var scrollable = Scrollable.maybeOf(context);
@@ -426,8 +432,8 @@ class _PageItemState extends ConsumerState<_PageItem> {
       visible = visible.intersect(
         viewport.localToGlobal(Offset.zero) & viewport.size,
       );
-      if (visible.isEmpty) return null;
     }
+    if (visible.isEmpty) return null;
     return pdfDetailRegion(page: page, visible: visible);
   }
 
