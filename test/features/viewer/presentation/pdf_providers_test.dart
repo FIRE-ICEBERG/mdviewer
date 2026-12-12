@@ -80,25 +80,70 @@ void main() {
     expect(calls.map((call) => call.method), ['open', 'render']);
   });
 
-  test('zoom steps by 1.25 and clamps to [0.5, 3.0]', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final provider = pdfZoomProvider(source);
-    container.listen(provider, (_, _) {});
-    final zoom = container.read(provider.notifier);
+  group('zoom', () {
+    late ProviderContainer container;
+    late PdfZoom zoom;
+    double read() => container.read(pdfZoomProvider(source));
 
-    expect(container.read(provider), 1.0);
-    zoom.apply(SizeStep.larger);
-    expect(container.read(provider), 1.25);
-    for (var i = 0; i < 10; i++) {
+    setUp(() {
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.listen(pdfZoomProvider(source), (_, _) {});
+      zoom = container.read(pdfZoomProvider(source).notifier);
+    });
+
+    test('steps by powers of 1.25 and clamps to [0.5, 3.0]', () {
+      expect(read(), 1.0);
       zoom.apply(SizeStep.larger);
-    }
-    expect(container.read(provider), 3.0);
-    for (var i = 0; i < 20; i++) {
-      zoom.apply(SizeStep.smaller);
-    }
-    expect(container.read(provider), 0.5);
-    zoom.apply(SizeStep.actual);
-    expect(container.read(provider), 1.0);
+      expect(read(), 1.25);
+      for (var i = 0; i < 10; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      expect(read(), 3.0);
+      for (var i = 0; i < 20; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      // 1.25^-3; one more step would fall below 0.5.
+      expect(read(), closeTo(0.512, 1e-9));
+      zoom.apply(SizeStep.actual);
+      expect(read(), 1.0);
+    });
+
+    test('stepping back to where it started gives exactly 1.0', () {
+      for (var steps = 1; steps <= PdfZoom.maxStep; steps++) {
+        for (var i = 0; i < steps; i++) {
+          zoom.apply(SizeStep.larger);
+        }
+        for (var i = 0; i < steps; i++) {
+          zoom.apply(SizeStep.smaller);
+        }
+        expect(read(), 1.0, reason: 'after $steps steps up and down');
+      }
+      for (var i = 0; i < 3; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      for (var i = 0; i < 3; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      expect(read(), 1.0);
+    });
+
+    test('steps do not run past the clamps', () {
+      for (var i = 0; i < 10; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      // Clamped at step 5, so five steps down are back at fit width.
+      for (var i = 0; i < 5; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      expect(read(), 1.0);
+      for (var i = 0; i < 10; i++) {
+        zoom.apply(SizeStep.smaller);
+      }
+      for (var i = 0; i < 3; i++) {
+        zoom.apply(SizeStep.larger);
+      }
+      expect(read(), 1.0);
+    });
   });
 }

@@ -213,6 +213,9 @@ final class PdfPageFamily extends $Family
 
 /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
 ///
+/// The zoom is 1.25 to the power of a whole step count, so stepping back
+/// always lands on exactly 1.0.
+///
 /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
 
 @ProviderFor(PdfZoom)
@@ -220,9 +223,15 @@ final pdfZoomProvider = PdfZoomFamily._();
 
 /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
 ///
+/// The zoom is 1.25 to the power of a whole step count, so stepping back
+/// always lands on exactly 1.0.
+///
 /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
 final class PdfZoomProvider extends $NotifierProvider<PdfZoom, double> {
   /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+  ///
+  /// The zoom is 1.25 to the power of a whole step count, so stepping back
+  /// always lands on exactly 1.0.
   ///
   /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
   PdfZoomProvider._({
@@ -269,9 +278,12 @@ final class PdfZoomProvider extends $NotifierProvider<PdfZoom, double> {
   }
 }
 
-String _$pdfZoomHash() => r'd3e2b2de9afaa1ddb7ec4b0c65ba8e06b3fb2640';
+String _$pdfZoomHash() => r'f362e5e10df2f8660aab0d7e7030671eda8f8354';
 
 /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// The zoom is 1.25 to the power of a whole step count, so stepping back
+/// always lands on exactly 1.0.
 ///
 /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
 
@@ -288,6 +300,9 @@ final class PdfZoomFamily extends $Family
 
   /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
   ///
+  /// The zoom is 1.25 to the power of a whole step count, so stepping back
+  /// always lands on exactly 1.0.
+  ///
   /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
 
   PdfZoomProvider call(DocumentSource source) =>
@@ -298,6 +313,9 @@ final class PdfZoomFamily extends $Family
 }
 
 /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// The zoom is 1.25 to the power of a whole step count, so stepping back
+/// always lands on exactly 1.0.
 ///
 /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
 
