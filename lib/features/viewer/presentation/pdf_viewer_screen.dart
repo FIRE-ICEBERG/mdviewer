@@ -39,6 +39,12 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
         return null;
       },
     ),
+    ResizeIntent: CallbackAction<ResizeIntent>(
+      onInvoke: (intent) {
+        ref.read(pdfZoomProvider(widget.source).notifier).apply(intent.step);
+        return null;
+      },
+    ),
   };
 
   Future<void> _askForPage(int pageCount) async {
@@ -136,7 +142,7 @@ class _PdfViewerScreenState extends ConsumerState<PdfViewerScreen> {
   }
 }
 
-class _PageList extends StatelessWidget {
+class _PageList extends ConsumerWidget {
   const new({
     required this.source,
     required this.document,
@@ -152,23 +158,38 @@ class _PageList extends StatelessWidget {
   static const int maxRenderWidth = 2048;
 
   @override
-  Widget build(BuildContext context) {
-    // Rendered no wider than the screen, the same idea as the image decode
-    // cap in md_image.dart, applied before any bytes cross the channel.
-    final width =
-        (MediaQuery.sizeOf(context).width *
-                MediaQuery.devicePixelRatioOf(context))
-            .round()
-            .clamp(1, maxRenderWidth);
-    return BlockList(
-      itemCount: document.pageCount,
-      controller: controller,
-      padding: const EdgeInsets.all(8),
-      itemBuilder: (context, index) => _PageItem(
-        request: (source: source, page: index, width: width),
-        size: document.pageSizes[index],
-        pageCount: document.pageCount,
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zoom = ref.watch(pdfZoomProvider(source));
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pagesWidth = constraints.maxWidth * zoom;
+        // Rendered no wider than the zoomed page, the same idea as the image
+        // decode cap in md_image.dart, applied before any bytes cross the
+        // channel.
+        final width = (pagesWidth * dpr).round().clamp(1, maxRenderWidth);
+        final pages = SizedBox(
+          key: const Key('pdf-pages'),
+          width: pagesWidth,
+          child: BlockList(
+            itemCount: document.pageCount,
+            controller: controller,
+            padding: const EdgeInsets.all(8),
+            itemBuilder: (context, index) => _PageItem(
+              request: (source: source, page: index, width: width),
+              size: document.pageSizes[index],
+              pageCount: document.pageCount,
+            ),
+          ),
+        );
+        if (zoom > 1) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: pages,
+          );
+        }
+        return Center(child: pages);
+      },
     );
   }
 }

@@ -150,4 +150,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PdfViewerScreen), findsNothing);
   });
+
+  group('zoom', () {
+    final recorded = <int>[];
+
+    Future<void> pumpZoomable(WidgetTester tester) async {
+      recorded.clear();
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(2)),
+        render: (request) async {
+          recorded.add(request.width);
+          return onePng;
+        },
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double pagesWidth(WidgetTester tester) =>
+        tester.getSize(find.byKey(const Key('pdf-pages'))).width;
+
+    testWidgets('⌘= in a PDF zooms the pages, not the text', (tester) async {
+      await pumpZoomable(tester);
+      final before = pagesWidth(tester);
+      final scaler = MediaQuery.textScalerOf(
+        tester.element(find.byType(PdfViewerScreen)),
+      );
+
+      expect(sendToFocus(const ResizeIntent(SizeStep.larger)), isTrue);
+      await tester.pumpAndSettle();
+
+      expect(pagesWidth(tester), closeTo(before * 1.25, 0.01));
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(PdfViewerScreen))),
+        scaler,
+      );
+    });
+
+    testWidgets('zoomed pages request a wider bitmap, capped at 2048', (
+      tester,
+    ) async {
+      // 800 logical px at 1x, so the fit-width request is far below the cap.
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(800, 600);
+      addTearDown(tester.view.reset);
+      await pumpZoomable(tester);
+      final base = recorded.reduce((a, b) => a > b ? a : b);
+
+      recorded.clear();
+      sendToFocus(const ResizeIntent(SizeStep.larger));
+      await tester.pumpAndSettle();
+      expect(recorded, isNotEmpty);
+      expect(recorded.first, greaterThan(base));
+
+      recorded.clear();
+      for (var i = 0; i < 10; i++) {
+        sendToFocus(const ResizeIntent(SizeStep.larger));
+      }
+      await tester.pumpAndSettle();
+      expect(recorded, isNotEmpty);
+      expect(recorded.every((w) => w <= 2048), isTrue);
+    });
+
+    testWidgets('⌘0 returns to fit width', (tester) async {
+      await pumpZoomable(tester);
+      final before = pagesWidth(tester);
+
+      sendToFocus(const ResizeIntent(SizeStep.larger));
+      await tester.pumpAndSettle();
+      sendToFocus(const ResizeIntent(SizeStep.actual));
+      await tester.pumpAndSettle();
+
+      expect(pagesWidth(tester), before);
+    });
+
+    testWidgets('⌘- shrinks and centers the pages', (tester) async {
+      await pumpZoomable(tester);
+      final before = pagesWidth(tester);
+
+      sendToFocus(const ResizeIntent(SizeStep.smaller));
+      await tester.pumpAndSettle();
+
+      expect(pagesWidth(tester), closeTo(before / 1.25, 0.01));
+      final center = tester.getCenter(find.byKey(const Key('pdf-pages')));
+      expect(
+        center.dx,
+        closeTo(
+          tester.view.physicalSize.width / tester.view.devicePixelRatio / 2,
+          0.01,
+        ),
+      );
+    });
+  });
 }

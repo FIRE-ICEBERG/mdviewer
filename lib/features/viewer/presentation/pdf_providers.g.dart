@@ -210,3 +210,114 @@ final class PdfPageFamily extends $Family
   @override
   String toString() => r'pdfPageProvider';
 }
+
+/// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+
+@ProviderFor(PdfZoom)
+final pdfZoomProvider = PdfZoomFamily._();
+
+/// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+final class PdfZoomProvider extends $NotifierProvider<PdfZoom, double> {
+  /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+  ///
+  /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+  PdfZoomProvider._({
+    required PdfZoomFamily super.from,
+    required DocumentSource super.argument,
+  }) : super(
+         retry: null,
+         name: r'pdfZoomProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$pdfZoomHash();
+
+  @override
+  String toString() {
+    return r'pdfZoomProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  PdfZoom create() => PdfZoom();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(double value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<double>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PdfZoomProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$pdfZoomHash() => r'd3e2b2de9afaa1ddb7ec4b0c65ba8e06b3fb2640';
+
+/// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+
+final class PdfZoomFamily extends $Family
+    with $ClassFamilyOverride<PdfZoom, double, double, double, DocumentSource> {
+  PdfZoomFamily._()
+    : super(
+        retry: null,
+        name: r'pdfZoomProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+  ///
+  /// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+
+  PdfZoomProvider call(DocumentSource source) =>
+      PdfZoomProvider._(argument: source, from: this);
+
+  @override
+  String toString() => r'pdfZoomProvider';
+}
+
+/// How far the pages of one PDF are zoomed, as a multiple of fit-width.
+///
+/// Auto-disposed with its viewer, so a reopened PDF starts at fit-width.
+
+abstract class _$PdfZoom extends $Notifier<double> {
+  late final _$args = ref.$arg as DocumentSource;
+  DocumentSource get source => _$args;
+
+  double build(DocumentSource source);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<double, double>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<double, double>,
+              double,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}
