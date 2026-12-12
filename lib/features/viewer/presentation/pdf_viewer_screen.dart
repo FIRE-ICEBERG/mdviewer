@@ -439,7 +439,8 @@ class _PageItemState extends ConsumerState<_PageItem> {
     }
     // A layer that already covers what is on screen is enough: the margin
     // only exists to hide small scrolls.
-    final shown = _shown?.layer.request;
+    // Compared with the newest layer the page has, shown or still decoding.
+    final shown = widget.detail.layer(_page)?.request ?? _shown?.layer.request;
     final needed = pdfDetailRegion(
       page: geometry.page,
       visible: geometry.visible,
@@ -508,6 +509,8 @@ class _PageItemState extends ConsumerState<_PageItem> {
     final image = MemoryImage(layer.bytes);
     if (current == null || current.layer.request.width != layer.request.width) {
       if (current != null) unawaited(current.image.evict());
+      // A pending decode of the same width is older than this layer.
+      _decoding = null;
       setState(() => _shown = (layer: layer, image: image));
       return;
     }

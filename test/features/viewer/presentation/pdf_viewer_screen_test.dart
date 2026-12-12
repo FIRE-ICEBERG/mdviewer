@@ -422,6 +422,99 @@ void main() {
       );
     }, variant: macOS);
 
+    testWidgets('zooming back drops the render held for the other width', (
+      tester,
+    ) async {
+      final gate = Completer<Uint8List>();
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(20)),
+        detail: (request) {
+          detailRequests.add(request);
+          return request.width == 2400 ? Future.value(onePng) : gate.future;
+        },
+      );
+      await rest(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pdf-detail')), findsOneWidget);
+
+      sendToFocus(const ResizeIntent(SizeStep.larger));
+      await rest(tester);
+      expect(detailRequests.last.width, 3000); // held in flight
+      sendToFocus(const ResizeIntent(SizeStep.smaller));
+      await rest(tester);
+      final before = detailRequests.length;
+
+      gate.complete(onePng);
+      await rest(tester);
+      await tester.pumpAndSettle();
+      await decode(tester);
+
+      // The layer of the original width is still there, and nothing asked
+      // for it again.
+      expect(find.byKey(const Key('pdf-detail')), findsOneWidget);
+      expect(detailRequests, hasLength(before));
+    }, variant: macOS);
+
+    testWidgets('a held render for a region left behind does not replace '
+        'the layer in view', (tester) async {
+      final gate = Completer<Uint8List>();
+      Rect? original;
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(20)),
+        detail: (request) {
+          detailRequests.add(request);
+          original ??= request.region;
+          if (request.page == 0 && request.region != original) {
+            return gate.future;
+          }
+          return Future.value(onePng);
+        },
+      );
+      await rest(tester);
+      await tester.pumpAndSettle();
+      expect(layerFraction(tester).bottom, closeTo(original!.bottom, 0.001));
+
+      await dragList(tester, 500);
+      expect(detailRequests.last.region, isNot(original)); // held
+      await dragList(tester, -500);
+      gate.complete(onePng);
+      await rest(tester);
+      await tester.pumpAndSettle();
+      await decode(tester);
+
+      expect(layerFraction(tester).bottom, closeTo(original!.bottom, 0.001));
+    }, variant: macOS);
+
+    testWidgets('a pending decode cannot swap back over a newer width', (
+      tester,
+    ) async {
+      await pumpPdf(
+        tester,
+        open: () async => Ok(document(20)),
+        detail: recordFresh,
+      );
+      await rest(tester);
+      await tester.pumpAndSettle();
+
+      // A same-width layer arrives; its decode needs the real event loop.
+      await dragList(tester, 300);
+      await tester.pumpAndSettle();
+      // A layer of another width is shown at once while that decode waits.
+      // (A zoom would rebuild the page's state; a new pixel ratio keeps it.)
+      tester.view
+        ..devicePixelRatio = 4
+        ..physicalSize = const Size(3200, 2400);
+      addTearDown(tester.view.reset);
+      await rest(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pdf-detail')), findsOneWidget);
+
+      await decode(tester);
+      expect(find.byKey(const Key('pdf-detail')), findsOneWidget);
+    }, variant: macOS);
+
     testWidgets('a pixel ratio change at rest asks again at the new width', (
       tester,
     ) async {

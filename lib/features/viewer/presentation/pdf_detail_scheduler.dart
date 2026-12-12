@@ -81,9 +81,11 @@ final class PdfDetailScheduler extends ChangeNotifier {
     _stopWatching?.call();
     _stopWatching = null;
     _inFlight = null;
-    // A page that stopped wanting a layer while it rendered gets none. A
-    // failed render leaves the page as it was; the next rest asks again.
-    if (_latest.containsKey(request.page)) {
+    // Only what the page wants now is kept. A render the page has since
+    // replaced, or stopped wanting, is dropped: the page is content with its
+    // current layer or has its newest wish waiting. A failed render leaves
+    // the page as it was; the next rest asks again.
+    if (_latest[request.page] == request) {
       if (result case AsyncData(:final value)) {
         _layers[request.page] = (request: request, bytes: value);
         notifyListeners();

@@ -71,4 +71,27 @@ void main() {
     expect(scheduler.layer(0), isNull);
     expect(started, [request(0)]);
   });
+
+  test('a render that is no longer the wish is dropped', () async {
+    scheduler.want(0, request(0));
+    await finish(request(0));
+    expect(scheduler.layer(0)?.request, request(0));
+
+    scheduler
+      ..want(0, request(0, 0.75)) // goes in flight
+      ..want(0, request(0)); // the page is content with its layer again
+    await finish(request(0, 0.75));
+
+    expect(scheduler.layer(0)?.request, request(0));
+  });
+
+  test('a stale render lets the newest wish start', () async {
+    scheduler
+      ..want(0, request(0))
+      ..want(0, request(0, 0.75));
+    expect(started, [request(0)]);
+    await finish(request(0));
+    expect(scheduler.layer(0), isNull);
+    expect(started, [request(0), request(0, 0.75)]);
+  });
 }
