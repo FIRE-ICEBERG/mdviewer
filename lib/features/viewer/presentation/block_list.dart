@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart' show RenderSliverList;
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +41,7 @@ class BlockList extends StatefulWidget {
     required this.itemBuilder,
     this.controller,
     this.padding = EdgeInsets.zero,
+    this.onCurrentItemChanged,
     super.key,
   });
 
@@ -46,6 +49,11 @@ class BlockList extends StatefulWidget {
   final IndexedWidgetBuilder itemBuilder;
   final BlockListController? controller;
   final EdgeInsets padding;
+
+  /// Called with the index of the item that takes up most of the viewport
+  /// whenever that changes, after the frame that changed it. Ties go to
+  /// the upper item.
+  final ValueChanged<int>? onCurrentItemChanged;
 
   @override
   State<BlockList> createState() => _BlockListState();
@@ -71,10 +79,30 @@ class _BlockListState extends State<BlockList> {
     _afterKey = GlobalKey();
   }
 
+  /// The item last reported to [BlockList.onCurrentItemChanged].
+  int _current = 0;
+  bool _currentCheckScheduled = false;
+
   @override
   void initState() {
     super.initState();
     widget.controller?._state = this;
+    _scroll.addListener(_scheduleCurrentCheck);
+  }
+
+  /// Checks the current item once the frame has laid out the new offset;
+  /// at most once a frame however often the offset moves.
+  void _scheduleCurrentCheck() {
+    if (widget.onCurrentItemChanged == null || _currentCheckScheduled) return;
+    _currentCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _currentCheckScheduled = false;
+      if (!mounted || !_scroll.hasClients) return;
+      final current = _mostVisible();
+      if (current == null || current == _current) return;
+      _current = current;
+      widget.onCurrentItemChanged?.call(current);
+    });
   }
 
   @override
@@ -90,7 +118,9 @@ class _BlockListState extends State<BlockList> {
   void dispose() {
     // A list that replaced this one may already hold the controller.
     widget.controller?._detach(this);
-    _scroll.dispose();
+    _scroll
+      ..removeListener(_scheduleCurrentCheck)
+      ..dispose();
     super.dispose();
   }
 
@@ -106,6 +136,8 @@ class _BlockListState extends State<BlockList> {
     if (_scroll.hasClients) {
       _scroll.jumpTo(_anchor == 0 ? -widget.padding.top : 0);
     }
+    // The jump may leave the offset where it was, which notifies nobody.
+    _scheduleCurrentCheck();
   }
 
   void _scaleOffset(double factor) {
@@ -116,6 +148,7 @@ class _BlockListState extends State<BlockList> {
     if (top == null) {
       // Above the first item, in the top padding, which scales too.
       position.correctPixels(position.pixels * factor);
+      _scheduleCurrentCheck();
       return;
     }
     final (index, offset) = top;
@@ -124,6 +157,39 @@ class _BlockListState extends State<BlockList> {
       _newSlivers();
     });
     position.correctPixels(offset * factor);
+    // A correction notifies nobody, and other items may now fill the most.
+    _scheduleCurrentCheck();
+  }
+
+  /// The laid-out item that covers most of the viewport, the upper one on
+  /// a tie. Null when no item is laid out there.
+  int? _mostVisible() {
+    final position = _scroll.position;
+    final top = position.pixels;
+    final bottom = top + position.viewportDimension;
+    int? best;
+    var bestExtent = 0.0;
+    // Items before the anchor grow upwards from 0, the others downwards.
+    for (final (key, after) in [(_beforeKey, false), (_afterKey, true)]) {
+      final list = key.currentContext?.findRenderObject();
+      if (list is! RenderSliverList) continue;
+      for (var child = list.firstChild; child != null;) {
+        final offset = list.childScrollOffset(child) ?? 0;
+        final height = child.size.height;
+        final start = after ? offset : -offset - height;
+        final extent = math.min(bottom, start + height) - math.max(top, start);
+        final index = after
+            ? _anchor + list.indexOf(child)
+            : _anchor - 1 - list.indexOf(child);
+        if (extent > bestExtent ||
+            (extent == bestExtent && extent > 0 && index < best!)) {
+          best = index;
+          bestExtent = extent;
+        }
+        child = list.childAfter(child);
+      }
+    }
+    return best;
   }
 
   /// The laid-out item at scroll offset [pixels], and how far into it that

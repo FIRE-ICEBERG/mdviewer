@@ -257,4 +257,123 @@ void main() {
     await tester.pump();
     expect(top(tester, first), above);
   });
+
+  group('onCurrentItemChanged', () {
+    /// Fixed 300 px items in a 600 px tall viewport, so the item that takes
+    /// up most of it is known from the offset.
+    Future<(ScrollController, List<int>)> pumpReporting(
+      WidgetTester tester,
+    ) async {
+      final reported = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlockList(
+            itemCount: 50,
+            onCurrentItemChanged: reported.add,
+            itemBuilder: (context, index) =>
+                SizedBox(height: 300, child: Text('item $index')),
+          ),
+        ),
+      );
+      final scroll = tester
+          .widget<Scrollable>(find.byType(Scrollable))
+          .controller!;
+      return (scroll, reported);
+    }
+
+    testWidgets('reports the item that takes up most of the viewport', (
+      tester,
+    ) async {
+      final (scroll, reported) = await pumpReporting(tester);
+
+      // 0-300 is item 0 and 300-600 item 1: a tie goes to the upper one.
+      scroll.jumpTo(1000);
+      await tester.pump();
+      // 1000-1200 of item 3 against 1200-1500 of item 4 and 1500-1600 of 5.
+      expect(reported.last, 4);
+
+      scroll.jumpTo(1400);
+      await tester.pump();
+      // 1400-1500 of 4, 1500-1800 of 5, 1800-2000 of 6.
+      expect(reported.last, 5);
+    });
+
+    testWidgets('reports a change only once', (tester) async {
+      final (scroll, reported) = await pumpReporting(tester);
+
+      scroll.jumpTo(1000);
+      await tester.pump();
+      scroll.jumpTo(1010);
+      await tester.pump();
+
+      expect(reported, [4]);
+    });
+
+    testWidgets('reports a new item after scaleOffset', (tester) async {
+      final controller = BlockListController();
+      final reported = <int>[];
+      var height = 300.0;
+      late StateSetter setHeight;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setHeight = setState;
+              return BlockList(
+                itemCount: 50,
+                controller: controller,
+                onCurrentItemChanged: reported.add,
+                itemBuilder: (context, index) =>
+                    SizedBox(height: height, child: Text('item $index')),
+              );
+            },
+          ),
+        ),
+      );
+      tester
+          .widget<Scrollable>(find.byType(Scrollable))
+          .controller!
+          .jumpTo(1000);
+      await tester.pump();
+      expect(reported.last, 4);
+
+      // 100 px into item 3 becomes 200 px into it, which then fills 400 of
+      // the 600 px.
+      controller.scaleOffset(2);
+      setHeight(() => height = 600);
+      await tester.pump();
+
+      expect(reported.last, 3);
+    });
+
+    testWidgets('reports the item above the anchor after a jump', (
+      tester,
+    ) async {
+      final controller = BlockListController();
+      final reported = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlockList(
+            itemCount: 50,
+            controller: controller,
+            onCurrentItemChanged: reported.add,
+            itemBuilder: (context, index) =>
+                SizedBox(height: 300, child: Text('item $index')),
+          ),
+        ),
+      );
+      controller.jumpTo(20);
+      await tester.pump();
+      expect(reported.last, 20);
+
+      // Up into the items laid out above the anchor: -700 to -100 holds
+      // 100 px of item 17, all of 18 and 200 px of 19.
+      tester
+          .widget<Scrollable>(find.byType(Scrollable))
+          .controller!
+          .jumpTo(-700);
+      await tester.pump();
+      expect(reported.last, 18);
+    });
+  });
 }
