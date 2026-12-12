@@ -31,12 +31,20 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
   }
 
   /// Copies run here, one at a time, so a slow volume never blocks the UI
-  /// and documents keep the order they arrived in.
-  private let importQueue = DispatchQueue(label: "xyz.agle.mdviewer/incoming")
+  /// and documents keep the order they arrived in. The price of that order:
+  /// one stuck read delays the hand-overs behind it, though the UI stays
+  /// responsive. Internal so tests can hold the queue.
+  let importQueue = DispatchQueue(label: "xyz.agle.mdviewer/incoming")
 
   /// The app's own container, which no handed-over file may be inside. Tests
-  /// replace it because a sandboxed test host keeps its temporary files there.
-  var container: String? = canonicalPath(NSHomeDirectory())
+  /// pass another one because a sandboxed test host keeps its temporary
+  /// files there. Fixed at creation: it guards a security boundary.
+  private let container: String?
+
+  init(container: String? = IncomingFilesPlugin.canonicalPath(NSHomeDirectory())) {
+    self.container = container
+    super.init()
+  }
 
   // `eventSink` and `pending` are touched only on the main thread.
   private var eventSink: FlutterEventSink?
@@ -103,6 +111,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
   /// over the size limit, and describes the outcome for Dart. Runs on
   /// [importQueue]; security-scoped access starts and ends inside it.
   private func importFile(at url: URL) -> [String: Any] {
+    dispatchPrecondition(condition: .notOnQueue(.main))
     let name = Self.displayName(url.lastPathComponent)
     let unreadable: [String: Any] = ["name": name, "unreadable": true]
     let scoped = url.startAccessingSecurityScopedResource()
@@ -237,7 +246,7 @@ final class IncomingFilesPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
 
   /// The real path of an existing file or directory, in the same form
   /// `path(ofDescriptor:)` reports, or nil if it does not exist.
-  private static func canonicalPath(_ path: String?) -> String? {
+  static func canonicalPath(_ path: String?) -> String? {
     guard let path, let resolved = realpath(path, nil) else { return nil }
     defer { free(resolved) }
     return String(cString: resolved)
