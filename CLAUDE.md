@@ -3,7 +3,7 @@
 Flutter Markdown viewer for iOS, Android and macOS. Bundle ID `xyz.agle.mdviewer`.
 Flutter 3.50 stable / Dart 3.14. Viewer only: no editing, sync, login, LaTeX,
 Mermaid, PDF export, ads or analytics. PDF *viewing* is in scope: pages render
-natively (PdfRenderer / PDFKit (iOS, macOS)) as images over the channel
+natively (PdfRenderer on Android, PDFKit on iOS and macOS) as images over the channel
 `xyz.agle.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
 WebView, and the native-channel rules below apply to it too. `.html`/`.htm`
 files open in a reader mode: `html_converter.dart` turns them into the same
@@ -61,23 +61,24 @@ fastlane mac metadata       # listing text + screenshots, no submit
 ```
 
 Same App Store Connect API key as iOS. Add the macOS platform to the existing
-app record first (universal purchase, same bundle ID). Release signs with
-Apple Development and automatic signing; Debug/Profile are ad-hoc. Swift tests:
+app record first (universal purchase, same bundle ID). Minimum macOS is 12.0.
+Local Release builds sign with Apple Development; `mac beta` re-signs for
+distribution via automatic signing. Debug/Profile are ad-hoc. Swift tests:
 
 ```sh
 flutter build macos --debug && xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS'
 ```
 
-Store listing (both stores, en + ko):
+Store listing (all stores, en + ko; Mac via `fastlane mac metadata` above):
 
 ```sh
-tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android (macos: pass `macos`)
+tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android, macos
 node tool/store_screenshots/render.mjs     # framed store images (headless Chrome)
 fastlane ios metadata                      # App Store text + screenshots, no submit
 fastlane android metadata                  # Play text, screenshots, feature graphic
 ```
 
-Listing text lives in `fastlane/metadata/{ios,android}/<locale>/` and is
+Listing text lives in `fastlane/metadata/{ios,android,mac}/<locale>/` and is
 committed. Screenshot scenes come from `integration_test/screenshots_test.dart`;
 headlines are in `render.mjs`. Generated images are git-ignored.
 
@@ -123,7 +124,8 @@ from the generated `AppLocalizations.localizationsDelegates`.
 - `data:` images: raster MIME types only, decoded in memory.
 - Files over 10 MB are rejected before being read.
 - Decode as UTF-8 with malformed bytes replaced; never crash on bad input.
-- No storage permissions. Android requests `INTERNET` only.
+- No storage permissions. Android requests `INTERNET` only. macOS runs in the
+  App Sandbox with user-selected read-only files and outgoing network only.
 
 ## Code conventions
 
