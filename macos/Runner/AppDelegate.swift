@@ -353,8 +353,16 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// PNG bytes of one page, [width] pixels wide, or nil when it fails.
   private func render(id: Int, pageIndex: Int, width: Int) -> Data? {
     guard let document = documents[id], let page = document.page(at: pageIndex) else { return nil }
-    guard let size = Self.renderSize(pageSize: Self.displaySize(of: page), requestedWidth: width)
-    else { return nil }
+    return Self.renderPNG(page: page, requestedWidth: width)
+  }
+
+  /// PNG bytes of [page], [requestedWidth] pixels wide (within the caps of
+  /// `renderSize`), drawn straight into the bitmap with no intermediate image.
+  static func renderPNG(page: PDFPage, requestedWidth: Int) -> Data? {
+    let display = displaySize(of: page)
+    guard let size = renderSize(pageSize: display, requestedWidth: requestedWidth) else {
+      return nil
+    }
     let pixelsWide = Int(size.width)
     let pixelsHigh = Int(size.height)
     // Exactly w x h pixels, whatever the screen scale: the requested width is
@@ -372,23 +380,22 @@ final class PdfPlugin: NSObject, FlutterPlugin {
         bytesPerRow: 0,
         bitsPerPixel: 0
       ),
-      let context = NSGraphicsContext(bitmapImageRep: bitmap)
+      let graphics = NSGraphicsContext(bitmapImageRep: bitmap)
     else { return nil }
     bitmap.size = size
 
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
+    let cgContext = graphics.cgContext
     // A PDF page with no background stays white, not transparent.
-    NSColor.white.setFill()
-    NSRect(origin: .zero, size: size).fill()
-    // thumbnail(of:for:) handles the PDF coordinate flip and the page's own
-    // rotation.
-    page.thumbnail(of: size, for: .mediaBox).draw(
-      in: NSRect(origin: .zero, size: size),
-      from: .zero,
-      operation: .sourceOver,
-      fraction: 1)
-    NSGraphicsContext.restoreGraphicsState()
+    cgContext.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+    cgContext.fill(CGRect(origin: .zero, size: size))
+    // The context is bottom-left origin, like PDF space, so the page comes out
+    // upright. Scale display points to pixels. `draw(with:to:)` itself maps the
+    // media box to the rotated, origin-normalised display space; applying
+    // `transform(for:)` on top would rotate twice (verified by the tests).
+    cgContext.saveGState()
+    cgContext.scaleBy(x: size.width / display.width, y: size.height / display.height)
+    page.draw(with: .mediaBox, to: cgContext)
+    cgContext.restoreGState()
     return bitmap.representation(using: .png, properties: [:])
   }
 

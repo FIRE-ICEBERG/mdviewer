@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import PDFKit
 import Testing
 
 @testable import Folio
@@ -29,6 +30,76 @@ struct RunnerTests {
   @Test func testRenderSizeClampsNonPositiveWidth() {
     let size = PdfPlugin.renderSize(pageSize: CGSize(width: 612, height: 792), requestedWidth: 0)
     #expect(size?.width == 1)
+  }
+
+  @Test func testRenderPNGHasRequestedSize() throws {
+    let page = try Self.makePage()
+    let bitmap = try Self.decode(PdfPlugin.renderPNG(page: page, requestedWidth: 400))
+    #expect(bitmap.pixelsWide == 400)
+    #expect(bitmap.pixelsHigh == 200)
+  }
+
+  @Test func testRenderPNGKeepsOrientation() throws {
+    let page = try Self.makePage()
+    let bitmap = try Self.decode(PdfPlugin.renderPNG(page: page, requestedWidth: 400))
+    // Red square is 20pt in the top-left; at 2x it is 40px.
+    #expect(Self.isRed(bitmap.colorAt(x: 5, y: 5)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 394, y: 194)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 5, y: 194)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 394, y: 5)))
+  }
+
+  @Test func testRenderPNGHonoursPageRotation() throws {
+    let page = try Self.makePage()
+    page.rotation = 90
+    let bitmap = try Self.decode(PdfPlugin.renderPNG(page: page, requestedWidth: 100))
+    #expect(bitmap.pixelsWide == 100)
+    #expect(bitmap.pixelsHigh == 200)
+    // Rotated clockwise: top-left moves to top-right.
+    #expect(Self.isRed(bitmap.colorAt(x: 94, y: 5)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 5, y: 5)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 5, y: 194)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 94, y: 194)))
+  }
+
+  @Test func testRenderPNGHonoursMediaBoxOrigin() throws {
+    let page = try Self.makePage(origin: CGPoint(x: 50, y: 30))
+    page.rotation = 90
+    let bitmap = try Self.decode(PdfPlugin.renderPNG(page: page, requestedWidth: 100))
+    #expect(Self.isRed(bitmap.colorAt(x: 94, y: 5)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 5, y: 5)))
+    #expect(Self.isWhite(bitmap.colorAt(x: 94, y: 194)))
+  }
+
+  private static func makePage(origin: CGPoint = .zero) throws -> PDFPage {
+    let data = NSMutableData()
+    var box = CGRect(x: origin.x, y: origin.y, width: 200, height: 100)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+    context.fill(box)
+    context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+    context.fill(CGRect(x: origin.x, y: origin.y + 80, width: 20, height: 20))
+    context.endPDFPage()
+    context.closePDF()
+    let document = try #require(PDFDocument(data: data as Data))
+    return try #require(document.page(at: 0))
+  }
+
+  private static func decode(_ png: Data?) throws -> NSBitmapImageRep {
+    let data = try #require(png)
+    return try #require(NSBitmapImageRep(data: data))
+  }
+
+  private static func isRed(_ color: NSColor?) -> Bool {
+    guard let c = color?.usingColorSpace(.deviceRGB) else { return false }
+    return c.redComponent > 0.9 && c.greenComponent < 0.25 && c.blueComponent < 0.1
+  }
+
+  private static func isWhite(_ color: NSColor?) -> Bool {
+    guard let c = color?.usingColorSpace(.deviceRGB) else { return false }
+    return c.redComponent > 0.95 && c.greenComponent > 0.95 && c.blueComponent > 0.95
   }
 
   @Test func testDisplayNameKeepsAcceptedExtension() {
