@@ -411,18 +411,27 @@ final class PdfPlugin: NSObject, FlutterPlugin {
   /// more than `maxRegionPixels` pixels scales both sides down by the same
   /// factor, rounding down, so the product never passes the cap.
   static func regionRenderSize(pageSize: CGSize, pageWidth: Int, region: CGRect) -> CGSize? {
-    guard pageSize.width > 0, pageSize.height > 0 else { return nil }
+    guard pageSize.width.isFinite, pageSize.height.isFinite,
+      pageSize.width > 0, pageSize.height > 0
+    else { return nil }
     let wide = CGFloat(min(max(pageWidth, 1), maxRegionPageWidth))
     let scale = wide / pageSize.width
     var w = (region.width * pageSize.width * scale).rounded(.up)
     var h = (region.height * pageSize.height * scale).rounded(.up)
+    guard w.isFinite, h.isFinite else { return nil }
     if w * h > maxRegionPixels {
       let factor = (maxRegionPixels / (w * h)).squareRoot()
+      guard factor.isFinite, factor > 0 else { return nil }
       w = max((w * factor).rounded(.down), 1)
       h = max((h * factor).rounded(.down), 1)
-      // Guard against floating-point rounding at the boundary.
-      while w * h > maxRegionPixels {
-        if w >= h { w -= 1 } else { h -= 1 }
+      // An extreme aspect ratio leaves one side lifted to 1 and the product
+      // still over the cap: shrink the larger side in closed form.
+      if w * h > maxRegionPixels {
+        if w >= h {
+          w = max((maxRegionPixels / h).rounded(.down), 1)
+        } else {
+          h = max((maxRegionPixels / w).rounded(.down), 1)
+        }
       }
     }
     return CGSize(width: max(w, 1), height: max(h, 1))

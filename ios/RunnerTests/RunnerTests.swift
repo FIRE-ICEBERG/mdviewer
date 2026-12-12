@@ -105,6 +105,40 @@ struct RunnerTests {
     #expect(size.width > 5700)
   }
 
+  @available(iOS 16.0, *)
+  @Test(.timeLimit(.minutes(1)))
+  func testRegionRenderSizeClampsAnExtremeAspectInClosedForm() throws {
+    for page in [CGSize(width: 1, height: 1e12), CGSize(width: 1e12, height: 1)] {
+      let size = try #require(
+        PdfPlugin.regionRenderSize(
+          pageSize: page, pageWidth: 16384, region: CGRect(x: 0, y: 0, width: 1, height: 1)))
+      #expect(size.width >= 1 && size.height >= 1)
+      #expect(size.width * size.height <= 4096 * 4096)
+    }
+  }
+
+  @available(iOS 16.0, *)
+  @Test(.timeLimit(.minutes(1)))
+  func testRegionRenderSizeSurvivesAnAbsurdPageHeight() {
+    let size = PdfPlugin.regionRenderSize(
+      pageSize: CGSize(width: 1, height: 1e300), pageWidth: 16384,
+      region: CGRect(x: 0, y: 0, width: 1, height: 1))
+    if let size {
+      #expect(size.width >= 1 && size.height >= 1)
+      #expect(size.width * size.height <= 4096 * 4096)
+    }
+  }
+
+  @Test func testRegionRenderSizeRejectsANonFinitePage() {
+    let region = CGRect(x: 0, y: 0, width: 1, height: 1)
+    #expect(
+      PdfPlugin.regionRenderSize(
+        pageSize: CGSize(width: CGFloat.infinity, height: 100), pageWidth: 800, region: region) == nil)
+    #expect(
+      PdfPlugin.regionRenderSize(
+        pageSize: CGSize(width: 100, height: CGFloat.nan), pageWidth: 800, region: region) == nil)
+  }
+
   @Test func testRegionRenderSizeClampsThePageWidth() {
     #expect(
       PdfPlugin.regionRenderSize(
