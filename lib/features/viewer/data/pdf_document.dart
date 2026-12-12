@@ -67,11 +67,25 @@ final class PdfDocument {
   int get pageCount => pageSizes.length;
 
   /// Renders page [page] (0-based) as a PNG no wider than [width] pixels.
-  Future<Uint8List> renderPage(int page, {required int width}) async {
+  ///
+  /// With a [region], only that part of the page is rendered, and [width] is
+  /// still the width of the whole page. [region] is in fractions of the page
+  /// as shown, measured from its top-left corner.
+  Future<Uint8List> renderPage(
+    int page, {
+    required int width,
+    Rect? region,
+  }) async {
     final bytes = await _methods.invokeMethod<Uint8List>('render', {
       'id': id,
       'page': page,
       'width': width,
+      if (region != null) ...{
+        'left': region.left,
+        'top': region.top,
+        'right': region.right,
+        'bottom': region.bottom,
+      },
     });
     if (bytes == null) {
       throw PlatformException(code: 'render', message: 'no image');

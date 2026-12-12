@@ -108,6 +108,30 @@ void main() {
       expect(calls.single.arguments, {'id': 3, 'page': 0, 'width': 1080});
     });
 
+    test('renderPage sends a region as page fractions', () async {
+      mock((call) => call.method == 'render' ? Uint8List.fromList([1]) : null);
+      final document = PdfDocument(
+        id: 3,
+        pageSizes: const [(width: 612.0, height: 792.0)],
+      );
+
+      await document.renderPage(
+        0,
+        width: 4000,
+        region: const Rect.fromLTRB(0.25, 0.5, 0.75, 1),
+      );
+
+      expect(calls.single.arguments, {
+        'id': 3,
+        'page': 0,
+        'width': 4000,
+        'left': 0.25,
+        'top': 0.5,
+        'right': 0.75,
+        'bottom': 1.0,
+      });
+    });
+
     test('close swallows a document that is already gone', () async {
       mock((call) => throw PlatformException(code: 'pdf'));
       final document = PdfDocument(

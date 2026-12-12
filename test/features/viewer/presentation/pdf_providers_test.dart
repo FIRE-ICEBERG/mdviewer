@@ -80,6 +80,27 @@ void main() {
     expect(calls.map((call) => call.method), ['open', 'render']);
   });
 
+  test('pdfPageDetail renders the region through the open document', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    const region = Rect.fromLTRB(0, 0, 0.5, 0.5);
+
+    await container
+        .listen(
+          pdfPageDetailProvider((
+            source: source,
+            page: 0,
+            width: 4000,
+            region: region,
+          )).future,
+          (_, _) {},
+        )
+        .read();
+
+    expect(calls.map((call) => call.method), ['open', 'render']);
+    expect((calls.last.arguments as Map<Object?, Object?>)['right'], 0.5);
+  });
+
   group('zoom', () {
     late ProviderContainer container;
     late PdfZoom zoom;
