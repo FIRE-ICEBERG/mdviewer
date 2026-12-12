@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mdviewer/core/result.dart';
 import 'package:mdviewer/features/library/data/incoming_files.dart';
 import 'package:mdviewer/features/library/domain/recent_file.dart';
+import 'package:mdviewer/features/library/presentation/app_menu_bar.dart';
 import 'package:mdviewer/features/library/presentation/library_providers.dart';
 import 'package:mdviewer/features/settings/presentation/settings_screen.dart';
 import 'package:mdviewer/features/viewer/data/document_loader.dart';
@@ -99,69 +100,72 @@ class LibraryScreen extends ConsumerWidget {
     ref.listen(incomingFileProvider, (_, next) {
       if (next case AsyncData(:final value)) _openIncoming(context, ref, value);
     });
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.auto_stories_outlined,
-              color: Theme.of(context).colorScheme.primary,
-              size: 22,
+    return AppMenuBar(
+      onOpen: () => _pickAndOpen(context, ref),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.auto_stories_outlined,
+                color: Theme.of(context).colorScheme.primary,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Text(l10n.appTitle),
+            ],
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: l10n.settings,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              ),
             ),
-            const SizedBox(width: 10),
-            Text(l10n.appTitle),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l10n.settings,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: switch (recents) {
+                AsyncData(:final value) => _LibraryBody(
+                  files: value,
+                  onOpen: (file) => _openRecent(context, ref, file),
+                  onRemove: (file) =>
+                      ref.read(recentsProvider.notifier).remove(file),
+                ),
+                AsyncLoading() => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+                _ => _LibraryMessage(
+                  icon: Icons.cloud_off_outlined,
+                  title: l10n.libraryLoadError,
+                  action: TextButton(
+                    onPressed: () => ref.invalidate(recentsProvider),
+                    child: Text(l10n.retry),
+                  ),
+                ),
+              },
             ),
           ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: switch (recents) {
-              AsyncData(:final value) => _LibraryBody(
-                files: value,
-                onOpen: (file) => _openRecent(context, ref, file),
-                onRemove: (file) =>
-                    ref.read(recentsProvider.notifier).remove(file),
-              ),
-              AsyncLoading() => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              _ => _LibraryMessage(
-                icon: Icons.cloud_off_outlined,
-                title: l10n.libraryLoadError,
-                action: TextButton(
-                  onPressed: () => ref.invalidate(recentsProvider),
-                  child: Text(l10n.retry),
-                ),
-              ),
-            },
-          ),
         ),
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 712),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => _pickAndOpen(context, ref),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l10n.openFile),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 712),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _pickAndOpen(context, ref),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(l10n.openFile),
+                ),
               ),
             ),
           ),

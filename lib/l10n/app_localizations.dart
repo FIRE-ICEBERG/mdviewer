@@ -448,6 +448,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading settings'**
   String get viewerAppearance;
+
+  /// No description provided for @menuFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get menuFile;
+
+  /// No description provided for @menuOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open…'**
+  String get menuOpen;
+
+  /// No description provided for @menuView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get menuView;
+
+  /// No description provided for @menuLargerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger Text'**
+  String get menuLargerText;
+
+  /// No description provided for @menuSmallerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller Text'**
+  String get menuSmallerText;
+
+  /// No description provided for @menuActualSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual Size'**
+  String get menuActualSize;
+
+  /// No description provided for @menuWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get menuWindow;
 }
 
 class _AppLocalizationsDelegate

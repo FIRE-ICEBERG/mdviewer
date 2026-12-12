@@ -199,4 +199,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewerAppearance => 'Reading settings';
+
+  @override
+  String get menuFile => 'File';
+
+  @override
+  String get menuOpen => 'Open…';
+
+  @override
+  String get menuView => 'View';
+
+  @override
+  String get menuLargerText => 'Larger Text';
+
+  @override
+  String get menuSmallerText => 'Smaller Text';
+
+  @override
+  String get menuActualSize => 'Actual Size';
+
+  @override
+  String get menuWindow => 'Window';
 }
