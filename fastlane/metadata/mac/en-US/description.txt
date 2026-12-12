@@ -12,7 +12,7 @@ PDF AND HTML TOO
 • HTML files open in a clean reader mode: the text, headings, lists, tables and images, without scripts or clutter
 
 MADE FOR READING
-• Pinch on the trackpad or press ⌘+ and ⌘− to change the text size
+• Pinch on the trackpad or press ⌘= and ⌘− to change the text size
 • Light, dark or system theme
 • Your last 20 files stay in the library for quick access
 • English and Korean

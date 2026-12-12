@@ -25,6 +25,15 @@ class AppMenuBar extends ConsumerWidget {
         PlatformProvidedMenuItem(type: type),
   ];
 
+  /// Standard items as one group, which macOS sets off with separators.
+  /// Null when the platform provides none of them.
+  static PlatformMenuItemGroup? _group(
+    Iterable<PlatformProvidedMenuItemType> types,
+  ) {
+    final members = _provided(types);
+    return members.isEmpty ? null : PlatformMenuItemGroup(members: members);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (defaultTargetPlatform != TargetPlatform.macOS) return child;
@@ -38,14 +47,17 @@ class AppMenuBar extends ConsumerWidget {
         PlatformMenu(
           label: l10n.appTitle,
           menus: [
-            ..._provided([PlatformProvidedMenuItemType.about]),
-            ..._provided([PlatformProvidedMenuItemType.servicesSubmenu]),
-            ..._provided([
-              PlatformProvidedMenuItemType.hide,
-              PlatformProvidedMenuItemType.hideOtherApplications,
-              PlatformProvidedMenuItemType.showAllApplications,
-            ]),
-            ..._provided([PlatformProvidedMenuItemType.quit]),
+            for (final group in const [
+              [PlatformProvidedMenuItemType.about],
+              [PlatformProvidedMenuItemType.servicesSubmenu],
+              [
+                PlatformProvidedMenuItemType.hide,
+                PlatformProvidedMenuItemType.hideOtherApplications,
+                PlatformProvidedMenuItemType.showAllApplications,
+              ],
+              [PlatformProvidedMenuItemType.quit],
+            ])
+              ?_group(group),
           ],
         ),
         PlatformMenu(
@@ -88,7 +100,7 @@ class AppMenuBar extends ConsumerWidget {
               ),
               onSelected: () => resize((_) => 1),
             ),
-            ..._provided([PlatformProvidedMenuItemType.toggleFullScreen]),
+            ?_group([PlatformProvidedMenuItemType.toggleFullScreen]),
           ],
         ),
         PlatformMenu(

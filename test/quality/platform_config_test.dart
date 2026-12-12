@@ -180,6 +180,16 @@ void main() {
         );
       });
 
+      test('declares English and Korean so the menu bar can be localized', () {
+        final languages = RegExp(
+          r'<key>CFBundleLocalizations</key>\s*<array>(.*?)</array>',
+          dotAll: true,
+        ).firstMatch(plist)?.group(1);
+        expect(languages, isNotNull);
+        expect(languages, contains('<string>en</string>'));
+        expect(languages, contains('<string>ko</string>'));
+      });
+
       test('sets the Mac App Store category', () {
         expect(
           plist,
@@ -191,6 +201,17 @@ void main() {
           ),
         );
       });
+    });
+
+    test('bundles a Korean main menu', () {
+      expect(
+        File('macos/Runner/ko.lproj/MainMenu.strings').existsSync(),
+        isTrue,
+      );
+      final project = File('macos/Runner.xcodeproj/project.pbxproj')
+          .readAsStringSync();
+      expect(project, contains('ko.lproj/MainMenu.strings'));
+      expect(project, matches(RegExp(r'knownRegions = \([^)]*\bko,')));
     });
 
     test('targets macOS 12 under the shared bundle ID as Folio', () {
