@@ -1,6 +1,6 @@
 # MD Viewer
 
-A Markdown viewer for iOS and Android, built with Flutter. It opens `.md`,
+A Markdown viewer for iOS, Android and macOS, built with Flutter. It opens `.md`,
 `.markdown`, `.txt` and `.pdf` files up to 10 MB and does nothing else: no
 editing, accounts, sync, ads or analytics.
 
@@ -36,6 +36,7 @@ flutter build apk --release                  # universal APK, about 60 MB
 flutter build apk --release --split-per-abi  # one smaller APK per CPU type
 flutter build appbundle --release            # for Google Play
 flutter build ios --release                  # needs a signing team in Xcode
+flutter build macos --release                # Folio.app, sandboxed
 ```
 
 The bundle ID is `xyz.agle.mdviewer`.
@@ -73,6 +74,7 @@ lib/
     settings/           theme, text size, remote images
 android/app/src/main/kotlin/.../MainActivity.kt   receives files on Android
 ios/Runner/AppDelegate.swift                      receives files on iOS
+macos/Runner/AppDelegate.swift                    receives files on macOS (Finder, Dock)
 test/                   mirrors lib/, fixtures in test/fixtures/
 ```
 

@@ -1,9 +1,9 @@
 # MD Viewer
 
-Flutter Markdown viewer for iOS and Android. Bundle ID `xyz.agle.mdviewer`.
+Flutter Markdown viewer for iOS, Android and macOS. Bundle ID `xyz.agle.mdviewer`.
 Flutter 3.50 stable / Dart 3.14. Viewer only: no editing, sync, login, LaTeX,
 Mermaid, PDF export, ads or analytics. PDF *viewing* is in scope: pages render
-natively (PdfRenderer / PDFKit) as images over the channel
+natively (PdfRenderer / PDFKit (iOS, macOS)) as images over the channel
 `xyz.agle.mdviewer/pdf` (`pdf_document.dart`); no text extraction, no
 WebView, and the native-channel rules below apply to it too. `.html`/`.htm`
 files open in a reader mode: `html_converter.dart` turns them into the same
@@ -23,7 +23,7 @@ flutter gen-l10n                                           # after editing lib/l
 dart format .
 flutter analyze                                            # must report 0 issues
 flutter test                                               # must all pass
-flutter run
+flutter run                 # add -d macos for the Mac app
 ```
 
 Android release (Play):
@@ -51,10 +51,27 @@ Auth is an App Store Connect API key with the Admin role (needed for cloud
 signing): `~/keys/AuthKey_<ASC_KEY_ID>.p8`, with `ASC_KEY_ID` and
 `ASC_ISSUER_ID` in the git-ignored `fastlane/.env`. Signing stays automatic.
 
+macOS release (Mac App Store):
+
+```sh
+fastlane mac status         # latest TestFlight build number (read-only)
+fastlane mac beta           # build signed pkg, upload to TestFlight
+fastlane mac attach_build   # Mac App Store version = pubspec version, attach that build
+fastlane mac metadata       # listing text + screenshots, no submit
+```
+
+Same App Store Connect API key as iOS. Add the macOS platform to the existing
+app record first (universal purchase, same bundle ID). Release signs with
+Apple Development and automatic signing; Debug/Profile are ad-hoc. Swift tests:
+
+```sh
+flutter build macos --debug && xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS'
+```
+
 Store listing (both stores, en + ko):
 
 ```sh
-tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android
+tool/store_screenshots/capture.sh          # raw captures: iphone, ipad, android (macos: pass `macos`)
 node tool/store_screenshots/render.mjs     # framed store images (headless Chrome)
 fastlane ios metadata                      # App Store text + screenshots, no submit
 fastlane android metadata                  # Play text, screenshots, feature graphic
@@ -122,7 +139,7 @@ from the generated `AppLocalizations.localizationsDelegates`.
 ## Files from other apps
 
 `MainActivity.kt` (Android) and `IncomingFilesPlugin` in `AppDelegate.swift`
-(iOS) copy a handed-over document into the app cache and send Dart
+(iOS, macOS) copy a handed-over document into the app cache and send Dart
 `{path, name}`, `{name, tooLargeBytes}` or `{name, unreadable}` over the
 channel `xyz.agle.mdviewer/incoming_files`. `incoming_files.dart` decodes
 it. Rules for that native code:
