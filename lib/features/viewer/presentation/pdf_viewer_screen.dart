@@ -284,8 +284,10 @@ class _PageItem extends ConsumerWidget {
         padding: EdgeInsets.symmetric(vertical: gap),
         child: AspectRatio(
           aspectRatio: size.width / size.height,
-          // ponytail: pages are rendered at screen width, so zooming past ~2x
-          // blurs; re-render at the zoomed scale if that matters.
+          // ponytail: pages are rendered at the zoomed width, capped at
+          // 2048 px, so the zoom commands stay sharp. Only a pinch here
+          // enlarges that bitmap, and blurs past about 2x; re-render at the
+          // pinched scale if that matters.
           child: InteractiveViewer(
             maxScale: 4,
             child: ColoredBox(color: Colors.white, child: page),
