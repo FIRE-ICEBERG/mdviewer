@@ -88,7 +88,9 @@ void main() {
     await pumpViewer(tester, () async => const Err(UnsupportedFileType()));
 
     expect(
-      find.text('Only .md, .markdown, .txt and .pdf files can be opened.'),
+      find.text(
+        'Only .md, .markdown, .txt, .html, .htm and .pdf files can be opened.',
+      ),
       findsOneWidget,
     );
   });

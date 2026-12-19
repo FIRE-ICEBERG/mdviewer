@@ -134,7 +134,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorUnsupportedType.
   ///
   /// In en, this message translates to:
-  /// **'Only .md, .markdown, .txt and .pdf files can be opened.'**
+  /// **'Only .md, .markdown, .txt, .html, .htm and .pdf files can be opened.'**
   String get errorUnsupportedType;
 
   /// No description provided for @errorFileProtected.
@@ -380,7 +380,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportedFormats.
   ///
   /// In en, this message translates to:
-  /// **'MD · TXT · PDF  /  Up to 10 MB'**
+  /// **'MD · TXT · HTML · PDF  /  Up to 10 MB'**
   String get supportedFormats;
 
   /// No description provided for @libraryNoResults.
