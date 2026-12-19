@@ -32,7 +32,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get errorFileUnreadable => '파일을 읽을 수 없습니다.';
 
   @override
-  String get errorUnsupportedType => '.md, .markdown, .txt, .pdf 파일만 열 수 있습니다.';
+  String get errorUnsupportedType =>
+      '.md, .markdown, .txt, .html, .htm, .pdf 파일만 열 수 있습니다.';
 
   @override
   String get errorFileProtected => '암호로 보호된 파일이라 열 수 없습니다.';
@@ -160,7 +161,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get libraryEmptyHint => '첫 문서를 열어보세요. 읽었던 문서는 이곳에서 다시 만날 수 있어요.';
 
   @override
-  String get supportedFormats => 'MD · TXT · PDF  /  최대 10MB';
+  String get supportedFormats => 'MD · TXT · HTML · PDF  /  최대 10MB';
 
   @override
   String get libraryNoResults => '일치하는 문서가 없습니다';

@@ -23,7 +23,7 @@
     }
   },
   "errorFileUnreadable": "This file could not be read.",
-  "errorUnsupportedType": "Only .md, .markdown, .txt and .pdf files can be opened.",
+  "errorUnsupportedType": "Only .md, .markdown, .txt, .html, .htm and .pdf files can be opened.",
   "errorFileProtected": "This file is password-protected and cannot be opened.",
   "pdfPageLabel": "Page {page} of {total}",
   "@pdfPageLabel": {
@@ -84,7 +84,7 @@
   "filterPdf": "PDF",
   "filterText": "Text",
   "libraryEmptyHint": "Open your first document. Your recent reads will be waiting here.",
-  "supportedFormats": "MD · TXT · PDF  /  Up to 10 MB",
+  "supportedFormats": "MD · TXT · HTML · PDF  /  Up to 10 MB",
   "libraryNoResults": "No matching documents",
   "libraryNoResultsHint": "Try another name or choose a different file type.",
   "libraryResetFilters": "Reset filters",

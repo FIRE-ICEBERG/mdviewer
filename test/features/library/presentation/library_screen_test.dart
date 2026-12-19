@@ -109,6 +109,10 @@ void main() {
       await pumpLibrary(tester);
 
       expect(find.text('No recent files'), findsOneWidget);
+      expect(
+        find.text('MD · TXT · HTML · PDF  /  Up to 10 MB'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('are listed most recent first with date and size', (
@@ -253,7 +257,7 @@ void main() {
     testWidgets('an unsupported file shows why', (tester) async {
       await pumpLibrary(
         tester,
-        pick: () async => (path: '/cache/a.html', name: 'a.html'),
+        pick: () async => (path: '/cache/a.docx', name: 'a.docx'),
         storeResult: const Err(UnsupportedFileType()),
       );
 
@@ -261,7 +265,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Only .md, .markdown, .txt and .pdf files can be opened.'),
+        find.text(
+          'Only .md, .markdown, .txt, .html, .htm and .pdf files '
+          'can be opened.',
+        ),
         findsOneWidget,
       );
     });

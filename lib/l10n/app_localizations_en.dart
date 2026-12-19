@@ -33,7 +33,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnsupportedType =>
-      'Only .md, .markdown, .txt and .pdf files can be opened.';
+      'Only .md, .markdown, .txt, .html, .htm and .pdf files can be opened.';
 
   @override
   String get errorFileProtected =>
@@ -163,7 +163,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open your first document. Your recent reads will be waiting here.';
 
   @override
-  String get supportedFormats => 'MD · TXT · PDF  /  Up to 10 MB';
+  String get supportedFormats => 'MD · TXT · HTML · PDF  /  Up to 10 MB';
 
   @override
   String get libraryNoResults => 'No matching documents';

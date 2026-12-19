@@ -1,1 +1,11 @@
-No account or sign-in is needed. Open any Markdown (.md), PDF, HTML or text file from the in-app "Open file" button, from the Files app via "Open in", or from the share sheet of another app. The app makes no network requests unless "Load remote images" is turned on in Settings.
+Purpose and audience: Folio is a free, read-only viewer for Markdown (.md, .markdown), plain text (.txt), HTML (.html, .htm) and PDF files up to 10 MB. Markdown files usually show up as plain text with raw markup; Folio renders them as formatted text (headings, tables, task lists, syntax-highlighted code) with a table of contents and in-document search, and opens PDF and HTML files in the same place. It is for anyone who keeps notes or documentation as files: developers, technical writers, students and note-takers. There is no editing, account, sync, advertising or analytics.
+
+Setup and main features: No account or sign-in is needed. Tap "Open file" and choose any supported file in the Files picker, use "Open in" / the share sheet from the Files app or another app, or open a file from Recent documents. In an open document: the table of contents and search buttons in the toolbar, Reading settings for text size and theme, and pinch to change text size. PDFs support pinch zoom and "Go to page". Settings has theme, text size and "Load remote images" (off by default). Any Markdown or PDF file works; no special sample file is needed.
+
+External services: None. The app has no third-party SDKs and no server of its own. It makes no network requests unless the user turns on "Load remote images", and then only fetches images the open document itself links to. Links open in the default browser. PDFs render on device with Apple's PDFKit.
+
+Regions: The app works the same in all regions. The interface is in English and Korean.
+
+Regulated industry or protected third-party material: Not applicable. The app shows only files the user opens.
+
+In-App Purchase: None. The app is free and has nothing to buy.
