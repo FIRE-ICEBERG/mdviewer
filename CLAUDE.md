@@ -33,13 +33,20 @@ Android release (Play):
 ```sh
 fastlane android status     # version codes on each Play track (read-only)
 fastlane android internal   # build signed AAB, upload to internal testing
+fastlane android production validate_only:true   # dry run of the promotion below
+fastlane android production # promote pubspec's build from internal to production
 ```
 
 Bump the build number in `pubspec.yaml` first; Play rejects a reused version
-code. Secrets stay outside git: `android/key.properties` (upload keystore
+code. `production` rebuilds nothing: it promotes the internal release whose
+version code is pubspec's build number, with release notes from
+`fastlane/metadata/android/<locale>/changelogs/<build>.txt` (required for every
+locale). `rollout:0.2` stages it; `draft:true` leaves it unpublished, which is
+all Play accepts until the app's first release has been sent from Play Console.
+
+Secrets stay outside git: `android/key.properties` (upload keystore
 `~/keys/mdviewer-upload.jks`) and the Play service-account key
-`~/keys/play-service-account.json` (override with `PLAY_JSON_KEY`). Store
-listing, screenshots and changelogs are edited in Play Console, not uploaded.
+`~/keys/play-service-account.json` (override with `PLAY_JSON_KEY`).
 
 iOS release (TestFlight):
 

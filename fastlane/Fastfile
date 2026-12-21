@@ -1,6 +1,14 @@
 skip_docs
 default_platform(:android)
 
+# pubspec's "1.2.0+4" as ["1.2.0", "4"]. Without "+<build>" a store lookup
+# would match any build of the version, so both parts are required.
+def pubspec_version
+  match = File.read("../pubspec.yaml").match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/)
+  UI.user_error!("pubspec version must look like 1.2.0+4") unless match
+  match.captures
+end
+
 platform :android do
   desc "Build a signed AAB from pubspec's version and upload it to the internal track"
   lane :internal do
@@ -12,6 +20,51 @@ platform :android do
       aab: "build/app/outputs/bundle/release/app-release.aab",
       skip_upload_metadata: true,
       skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+
+  desc "Promote pubspec's build from internal to production with its release notes"
+  desc "Notes: fastlane/metadata/android/<locale>/changelogs/<build>.txt for every listing locale"
+  desc "Options: rollout:0.2 (staged), draft:true (leave unpublished), validate_only:true (dry run)"
+  lane :production do |options|
+    code = pubspec_version.last
+    # Only a build already tested on internal goes to production; nothing is rebuilt.
+    unless google_play_track_version_codes(track: "internal").map(&:to_s).include?(code)
+      UI.user_error!("Build #{code} is not on the internal track; run `fastlane android internal` first")
+    end
+    # supply sends an empty note for a missing file, so check every locale up front.
+    missing = Dir["metadata/android/*/"].map { |dir| File.join(dir, "changelogs", "#{code}.txt") }
+                                        .reject { |path| File.exist?(path) }
+    UI.user_error!("Missing release notes: #{missing.join(', ')}") unless missing.empty?
+
+    # Parse strictly: a malformed value such as "0.2 validate_only:true" must
+    # stop the lane, not publish with validate_only silently dropped.
+    flag = lambda do |key|
+      value = options[key].to_s
+      UI.user_error!("#{key} must be true or false, got '#{value}'") unless ["", "true", "false"].include?(value)
+      value == "true"
+    end
+    draft = flag.call(:draft)
+    validate_only = flag.call(:validate_only)
+    rollout = options[:rollout]&.to_s
+    if rollout && !(Float(rollout, exception: false)&.then { |r| r > 0 && r < 1 })
+      UI.user_error!("rollout must be a number between 0 and 1, got '#{rollout}'")
+    end
+    UI.user_error!("A draft cannot have a rollout") if draft && rollout
+    upload_to_play_store(
+      track: "internal",
+      track_promote_to: "production",
+      version_code: code,
+      # Until the app's first release, Play accepts only draft releases.
+      track_promote_release_status: draft ? "draft" : "completed",
+      rollout: rollout, # 0 < rollout < 1 makes the release inProgress
+      validate_only: validate_only,
+      metadata_path: "fastlane/metadata/android",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
       skip_upload_images: true,
       skip_upload_screenshots: true,
     )
@@ -53,10 +106,7 @@ end
 # both lookups are filtered by platform; otherwise an iOS build with the same
 # number could be attached to the Mac version.
 def attach_pubspec_build(platform)
-  # Without "+<build>" the lookup would match any build of the version.
-  match = File.read("../pubspec.yaml").match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/)
-  UI.user_error!("pubspec version must look like 1.2.0+4") unless match
-  name, number = match.captures
+  name, number = pubspec_version
   app = Spaceship::ConnectAPI::App.find("xyz.agle.mdviewer")
   version = app.get_edit_app_store_version(platform: platform)
   UI.user_error!("No editable App Store version for #{platform}") unless version
