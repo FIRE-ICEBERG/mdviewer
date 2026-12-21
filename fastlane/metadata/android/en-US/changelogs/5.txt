@@ -1,0 +1,7 @@
+First release of Folio on Google Play.
+• Read Markdown with tables, task lists, syntax-highlighted code and a table of contents
+• Open PDFs with pinch zoom and go to page
+• Read HTML files in a clean reader mode
+• Pinch to resize text; light, dark or system theme
+• Open files from your file manager or share them from other apps
+No ads, no account, no tracking. Your documents never leave your device.
